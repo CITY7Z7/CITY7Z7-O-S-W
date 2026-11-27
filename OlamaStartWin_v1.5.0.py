@@ -1,20 +1,18 @@
-import os
-import re
-import sys
-import time
 import json
+import os
 import queue
-import threading
-import subprocess
+import re
 import shutil
-import urllib.request
+import subprocess
+import threading
+import time
 import urllib.error
+import urllib.request
 from pathlib import Path
+from tkinter import messagebox  # Canvas удалён
 
-import psutil
 import customtkinter as ctk
-from tkinter import messagebox   # Canvas удалён
-
+import psutil
 
 # ============================================================
 # CONFIGURATION
@@ -39,68 +37,38 @@ WINDOW_HEIGHT = 800
 # ============================================================
 
 PROMPT_PRESETS = {
-"General chat": "Write a short and clear answer to my request. Don't add unnecessary fluff.",
-"Rewrite": "Rewrite the following text clearly, naturally, and correctly, preserving the original meaning:\n\n",
-"Summarize": "Make a brief summary of the following text. Highlight only the key points:\n\n",
-"Code review": "Analyze the following code. Find errors, potential problems, and suggest specific improvements:\n\n",
-"Explain": "Explain it in simple terms, step by step, and without unnecessary complexity:\n\n",
+    "General chat": "Write a short and clear answer to my request. Don't add unnecessary fluff.",
+    "Rewrite": "Rewrite the following text clearly, naturally, and correctly, preserving the original meaning:\n\n",
+    "Summarize": "Make a brief summary of the following text. Highlight only the key points:\n\n",
+    "Code review": "Analyze the following code. Find errors, potential problems, and suggest specific improvements:\n\n",
+    "Explain": "Explain it in simple terms, step by step, and without unnecessary complexity:\n\n",
 }
 
 
 DESCRIPTIONS = {
-"qwen2.5-coder:0.5b":
-"An ultra-lightweight model for on-the-fly code completion",
-
-"qwen2.5-coder:1.5b":
-"A fast coding assistant for low-end PCs and laptops",
-
-"qwen2.5-coder:3b":
-"A balanced mini-model for code generation",
-
-"qwen2.5-coder:7b":
-"An excellent AI programmer, smart error correction",
-
-"qwen2.5-coder:14b":
-"A powerful model for complex architecture and refactoring",
-
-"qwen2.5:3b":
-"A fast, universal chatbot for general tasks",
-
-"qwen2.5:7b":
-"A popular base model, excellent in Russian",
-
-"qwen3.5:4b":
-"An updated, lightweight model, improved Logic",
-
-"qwen3:8b":
-"A mid-sized flagship general-purpose bot for text processing",
-
-"gemma2:2b":
-"A lightweight and fast chatbot from Google",
-
-"gemma2:9b-instruct-q4_K_M":
-"Advanced instruction following and deep analysis",
-
-"gemma4:12b":
-"Google's multimodal model: logic, code, vision",
-
-"dolphin-mistral:7b":
-"A versatile and creative chatbot",
-
-"wizard-vicuna-uncensored:13b":
-"A classic large model",
-
-"muse-glimmer:30b":
-"A heavy model for multi-step tasks",
-
-"SetneufPT/Qwopus3.5-9B-Coder_Q3_64k_8GB-GPU:latest":
-"A coding model with context 64K"
+    "qwen2.5-coder:0.5b": "An ultra-lightweight model for on-the-fly code completion",
+    "qwen2.5-coder:1.5b": "A fast coding assistant for low-end PCs and laptops",
+    "qwen2.5-coder:3b": "A balanced mini-model for code generation",
+    "qwen2.5-coder:7b": "An excellent AI programmer, smart error correction",
+    "qwen2.5-coder:14b": "A powerful model for complex architecture and refactoring",
+    "qwen2.5:3b": "A fast, universal chatbot for general tasks",
+    "qwen2.5:7b": "A popular base model, excellent in Russian",
+    "qwen3.5:4b": "An updated, lightweight model, improved Logic",
+    "qwen3:8b": "A mid-sized flagship general-purpose bot for text processing",
+    "gemma2:2b": "A lightweight and fast chatbot from Google",
+    "gemma2:9b-instruct-q4_K_M": "Advanced instruction following and deep analysis",
+    "gemma4:12b": "Google's multimodal model: logic, code, vision",
+    "dolphin-mistral:7b": "A versatile and creative chatbot",
+    "wizard-vicuna-uncensored:13b": "A classic large model",
+    "muse-glimmer:30b": "A heavy model for multi-step tasks",
+    "SetneufPT/Qwopus3.5-9B-Coder_Q3_64k_8GB-GPU:latest": "A coding model with context 64K",
 }
 
 
 # ============================================================
 # HELPERS
 # ============================================================
+
 
 def format_bytes(value):
     try:
@@ -127,7 +95,7 @@ def run_command(args, timeout=None):
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
-            creationflags=subprocess.CREATE_NO_WINDOW   # <-- добавлено
+            creationflags=subprocess.CREATE_NO_WINDOW,  # <-- добавлено
         )
         return (result.returncode, result.stdout.strip(), result.stderr.strip())
     except subprocess.TimeoutExpired:
@@ -160,10 +128,7 @@ def ollama_api_available():
     """
 
     try:
-        request = urllib.request.Request(
-            f"{OLLAMA_HOST}/api/tags",
-            method="GET"
-        )
+        request = urllib.request.Request(f"{OLLAMA_HOST}/api/tags", method="GET")
 
         with urllib.request.urlopen(request, timeout=1.5) as response:
             return response.status == 200
@@ -183,21 +148,15 @@ def api_generate(model, prompt):
         total_duration
     """
 
-    payload = {
-        "model": model,
-        "prompt": prompt,
-        "stream": False
-    }
+    payload = {"model": model, "prompt": prompt, "stream": False}
 
     data = json.dumps(payload).encode("utf-8")
 
     request = urllib.request.Request(
         f"{OLLAMA_HOST}/api/generate",
         data=data,
-        headers={
-            "Content-Type": "application/json"
-        },
-        method="POST"
+        headers={"Content-Type": "application/json"},
+        method="POST",
     )
 
     start_time = time.perf_counter()
@@ -214,8 +173,8 @@ def api_generate(model, prompt):
 # MAIN APPLICATION
 # ============================================================
 
-class OllamaManagerApp(ctk.CTk):
 
+class OllamaManagerApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
@@ -254,7 +213,6 @@ class OllamaManagerApp(ctk.CTk):
         # Initial boot.
         self.after(800, self.refresh_models)
 
-
     # ========================================================
     # UI
     # ========================================================
@@ -268,16 +226,12 @@ class OllamaManagerApp(ctk.CTk):
         self.top_bar.pack_propagate(False)
 
         self.logo_label = ctk.CTkLabel(
-            self.top_bar,
-            text="OLLAMA CONTROL",
-            font=ctk.CTkFont(size=14, weight="bold")
+            self.top_bar, text="OLLAMA CONTROL", font=ctk.CTkFont(size=14, weight="bold")
         )
         self.logo_label.pack(side="left", padx=10)
 
         self.status_label = ctk.CTkLabel(
-            self.top_bar,
-            text="CHECKING...",
-            font=ctk.CTkFont(size=11, weight="bold")
+            self.top_bar, text="CHECKING...", font=ctk.CTkFont(size=11, weight="bold")
         )
         self.status_label.pack(side="right", padx=10)
 
@@ -290,67 +244,76 @@ class OllamaManagerApp(ctk.CTk):
         self.left_panel.pack(side="left", fill="y", padx=(0, 6))
         self.left_panel.pack_propagate(False)
 
-        ctk.CTkLabel(
-            self.left_panel, text="SERVER",
-            font=ctk.CTkFont(size=11, weight="bold")
-        ).pack(anchor="w", padx=8, pady=(8, 4))
+        ctk.CTkLabel(self.left_panel, text="SERVER", font=ctk.CTkFont(size=11, weight="bold")).pack(
+            anchor="w", padx=8, pady=(8, 4)
+        )
 
         button_common = {"height": 26, "corner_radius": 5, "font": ctk.CTkFont(size=11)}
 
         self.btn_start = ctk.CTkButton(
-            self.left_panel, text="START", command=self.confirm_start_server,
-            fg_color="#2ecc71", hover_color="#27ae60", **button_common
+            self.left_panel,
+            text="START",
+            command=self.confirm_start_server,
+            fg_color="#2ecc71",
+            hover_color="#27ae60",
+            **button_common,
         )
         self.btn_start.pack(fill="x", padx=7, pady=2)
 
         self.btn_stop = ctk.CTkButton(
-            self.left_panel, text="STOP", command=self.confirm_stop_server,
-            fg_color="#e74c3c", hover_color="#c0392b", **button_common
+            self.left_panel,
+            text="STOP",
+            command=self.confirm_stop_server,
+            fg_color="#e74c3c",
+            hover_color="#c0392b",
+            **button_common,
         )
         self.btn_stop.pack(fill="x", padx=7, pady=2)
 
         self.btn_force_stop = ctk.CTkButton(
-            self.left_panel, text="SOS", command=self.force_stop_ollama,
-            fg_color="#8e44ad", hover_color="#71368a", **button_common
+            self.left_panel,
+            text="SOS",
+            command=self.force_stop_ollama,
+            fg_color="#8e44ad",
+            hover_color="#71368a",
+            **button_common,
         )
         self.btn_force_stop.pack(fill="x", padx=7, pady=2)
 
         self.btn_restart = ctk.CTkButton(
-            self.left_panel, text="Restart",
-            command=self.confirm_restart_server, **button_common
+            self.left_panel, text="Restart", command=self.confirm_restart_server, **button_common
         )
         self.btn_restart.pack(fill="x", padx=7, pady=2)
 
-        ctk.CTkFrame(self.left_panel, height=1, fg_color="gray30").pack(
-            fill="x", padx=8, pady=6
+        ctk.CTkFrame(self.left_panel, height=1, fg_color="gray30").pack(fill="x", padx=8, pady=6)
+
+        ctk.CTkLabel(self.left_panel, text="OLLAMA", font=ctk.CTkFont(size=11, weight="bold")).pack(
+            anchor="w", padx=8, pady=(0, 4)
         )
 
-        ctk.CTkLabel(
-            self.left_panel, text="OLLAMA",
-            font=ctk.CTkFont(size=11, weight="bold")
-        ).pack(anchor="w", padx=8, pady=(0, 4))
-
         self.btn_ps = ctk.CTkButton(
-            self.left_panel, text="ollama ps",
-            command=self.confirm_show_ps, **button_common
+            self.left_panel, text="ollama ps", command=self.confirm_show_ps, **button_common
         )
         self.btn_ps.pack(fill="x", padx=7, pady=2)
 
         self.btn_all_models = ctk.CTkButton(
-            self.left_panel, text="List of all models",
-            command=self.confirm_show_all_models, **button_common
+            self.left_panel,
+            text="List of all models",
+            command=self.confirm_show_all_models,
+            **button_common,
         )
         self.btn_all_models.pack(fill="x", padx=7, pady=2)
 
         self.btn_download = ctk.CTkButton(
-            self.left_panel, text="Download the model",
-            command=self.confirm_download_model, **button_common
+            self.left_panel,
+            text="Download the model",
+            command=self.confirm_download_model,
+            **button_common,
         )
         self.btn_download.pack(fill="x", padx=7, pady=2)
 
         self.btn_refresh = ctk.CTkButton(
-            self.left_panel, text="Refresh the list",
-            command=self.confirm_refresh, **button_common
+            self.left_panel, text="Refresh the list", command=self.confirm_refresh, **button_common
         )
         self.btn_refresh.pack(fill="x", padx=7, pady=2)
 
@@ -361,7 +324,7 @@ class OllamaManagerApp(ctk.CTk):
             anchor="w",
             text_color="#d7d7d7",
             font=ctk.CTkFont(size=10, weight="bold"),
-            wraplength=155
+            wraplength=155,
         )
         self.loaded_model_label.pack(fill="x", padx=8, pady=(10, 4))
 
@@ -371,22 +334,16 @@ class OllamaManagerApp(ctk.CTk):
             justify="left",
             anchor="w",
             text_color="gray",
-            font=ctk.CTkFont(size=9)
+            font=ctk.CTkFont(size=9),
         )
         self.server_info.pack(fill="x", padx=8, pady=(2, 6))
 
-        self.download_progress = ctk.CTkProgressBar(
-            self.left_panel, height=6, mode="determinate"
-        )
+        self.download_progress = ctk.CTkProgressBar(self.left_panel, height=6, mode="determinate")
         self.download_progress.pack(fill="x", padx=8, pady=(2, 3))
         self.download_progress.set(0)
 
         self.download_progress_label = ctk.CTkLabel(
-            self.left_panel,
-            text="Ready",
-            text_color="gray",
-            anchor="w",
-            font=ctk.CTkFont(size=9)
+            self.left_panel, text="Ready", text_color="gray", anchor="w", font=ctk.CTkFont(size=9)
         )
         self.download_progress_label.pack(fill="x", padx=8)
 
@@ -402,12 +359,10 @@ class OllamaManagerApp(ctk.CTk):
         ctk.CTkLabel(
             model_header,
             text="INSTALLED MODELS (Choose a model and test it)",
-            font=ctk.CTkFont(size=11, weight="bold")
+            font=ctk.CTkFont(size=11, weight="bold"),
         ).pack(side="left")
 
-        self.models_frame = ctk.CTkScrollableFrame(
-            self.right_panel, corner_radius=5
-        )
+        self.models_frame = ctk.CTkScrollableFrame(self.right_panel, corner_radius=5)
         self.models_frame.pack(fill="both", expand=True, padx=6, pady=3)
 
         # MONITOR — always on the right side (no graphs, only numbers and bars)
@@ -418,14 +373,15 @@ class OllamaManagerApp(ctk.CTk):
         monitor_title.pack(fill="x", padx=7, pady=(3, 0))
         monitor_title.pack_propagate(False)
 
-        ctk.CTkLabel(
-            monitor_title, text="SYSTEM",
-            font=ctk.CTkFont(size=10, weight="bold")
-        ).pack(side="left")
+        ctk.CTkLabel(monitor_title, text="SYSTEM", font=ctk.CTkFont(size=10, weight="bold")).pack(
+            side="left"
+        )
 
         ctk.CTkLabel(
-            monitor_title, text="--- LIVE UPD---", text_color="#2ecc71",
-            font=ctk.CTkFont(size=10, weight="bold")
+            monitor_title,
+            text="--- LIVE UPD---",
+            text_color="#2ecc71",
+            font=ctk.CTkFont(size=10, weight="bold"),
         ).pack(side="right")
 
         monitor_content = ctk.CTkFrame(self.monitor_frame, fg_color="transparent")
@@ -442,20 +398,17 @@ class OllamaManagerApp(ctk.CTk):
         self.gpu_panel.pack(side="left", fill="both", expand=True, padx=(2, 0))
 
         self.cpu_header = ctk.CTkLabel(
-            self.cpu_panel, text="CPU —", anchor="w",
-            font=ctk.CTkFont(size=9, weight="bold")
+            self.cpu_panel, text="CPU —", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
         )
         self.cpu_header.pack(fill="x", padx=6, pady=(4, 1))
 
         self.ram_header = ctk.CTkLabel(
-            self.ram_panel, text="RAM —", anchor="w",
-            font=ctk.CTkFont(size=9, weight="bold")
+            self.ram_panel, text="RAM —", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
         )
         self.ram_header.pack(fill="x", padx=6, pady=(4, 1))
 
         self.gpu_header = ctk.CTkLabel(
-            self.gpu_panel, text="GPU —", anchor="w",
-            font=ctk.CTkFont(size=9, weight="bold")
+            self.gpu_panel, text="GPU —", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
         )
         self.gpu_header.pack(fill="x", padx=6, pady=(4, 1))
 
@@ -478,46 +431,63 @@ class OllamaManagerApp(ctk.CTk):
         self.selected_frame.pack(fill="x", padx=6, pady=(0, 5))
 
         self.selected_label = ctk.CTkLabel(
-            self.selected_frame, text="Model not selected",
-            anchor="w", font=ctk.CTkFont(size=10, weight="bold")
+            self.selected_frame,
+            text="Model not selected",
+            anchor="w",
+            font=ctk.CTkFont(size=10, weight="bold"),
         )
         self.selected_label.pack(side="left", padx=7, pady=5)
 
-        small_btn = {"height": 25, "corner_radius": 5, "font": ctk.CTkFont(size=10), "text_color": "black"}
+        small_btn = {
+            "height": 25,
+            "corner_radius": 5,
+            "font": ctk.CTkFont(size=10),
+            "text_color": "black",
+        }
 
         self.btn_info = ctk.CTkButton(
-            self.selected_frame, text="Info", width=55,
-            command=self.confirm_model_info, state="disabled", **small_btn
+            self.selected_frame,
+            text="Info",
+            width=55,
+            command=self.confirm_model_info,
+            state="disabled",
+            **small_btn,
         )
         self.btn_info.pack(side="right", padx=2, pady=3)
 
         self.btn_delete = ctk.CTkButton(
-            self.selected_frame, text="Delete from disk", width=60,
-            fg_color="#c0392b", hover_color="#922b21",
-            command=self.confirm_delete_model, state="disabled", **small_btn
+            self.selected_frame,
+            text="Delete from disk",
+            width=60,
+            fg_color="#c0392b",
+            hover_color="#922b21",
+            command=self.confirm_delete_model,
+            state="disabled",
+            **small_btn,
         )
         self.btn_delete.pack(side="right", padx=2, pady=3)
 
         self.btn_unload = ctk.CTkButton(
-            self.selected_frame, text="Unload from memory", width=70,
-            fg_color="#00AAA7", hover_color="#00C4C1",
-            command=self.confirm_unload_model, state="disabled", **small_btn
+            self.selected_frame,
+            text="Unload from memory",
+            width=70,
+            fg_color="#00AAA7",
+            hover_color="#00C4C1",
+            command=self.confirm_unload_model,
+            state="disabled",
+            **small_btn,
         )
         self.btn_unload.pack(side="right", padx=2, pady=3)
 
         self.btn_cmd = ctk.CTkButton(
-            self.selected_frame, text="CMD", width=48,
-            command=self.confirm_run_cmd, state="disabled", **small_btn
+            self.selected_frame,
+            text="CMD",
+            width=48,
+            command=self.confirm_run_cmd,
+            state="disabled",
+            **small_btn,
         )
         self.btn_cmd.pack(side="right", padx=2, pady=3)
-
-
-
-
-
-
-
-
 
         # BOTTOM TEST AREA — response dominates the available height.
         self.test_frame = ctk.CTkFrame(self, corner_radius=6)
@@ -530,36 +500,47 @@ class OllamaManagerApp(ctk.CTk):
         test_toolbar.pack_propagate(False)
 
         ctk.CTkLabel(
-            test_toolbar, text="GENERATION AND TEST",
-            font=ctk.CTkFont(size=11, weight="bold")
+            test_toolbar, text="GENERATION AND TEST", font=ctk.CTkFont(size=11, weight="bold")
         ).pack(side="left", padx=(2, 5))
 
         self.preset_menu = ctk.CTkOptionMenu(
-            test_toolbar, values=list(self.prompt_presets.keys()),
-            command=self.apply_prompt_preset, width=125, height=24,
-            font=ctk.CTkFont(size=10)
+            test_toolbar,
+            values=list(self.prompt_presets.keys()),
+            command=self.apply_prompt_preset,
+            width=125,
+            height=24,
+            font=ctk.CTkFont(size=10),
         )
         self.preset_menu.set(list(self.prompt_presets.keys())[0])
         self.preset_menu.pack(side="left", padx=2)
-        
+
         # Apply example - doesn't work
         self.btn_apply_preset = ctk.CTkButton(
-            test_toolbar, text="Apply example", width=70, height=24,
+            test_toolbar,
+            text="Apply example",
+            width=70,
+            height=24,
             command=lambda: self.apply_prompt_preset(self.preset_menu.get()),
-            font=ctk.CTkFont(size=10)
+            font=ctk.CTkFont(size=10),
         )
         self.btn_apply_preset.pack(side="left", padx=2)
 
         self.btn_test = ctk.CTkButton(
-            test_toolbar, text="TEST", width=65, height=24,
-            command=self.confirm_test_model, state="disabled",
-            font=ctk.CTkFont(size=10, weight="bold")
+            test_toolbar,
+            text="TEST",
+            width=65,
+            height=24,
+            command=self.confirm_test_model,
+            state="disabled",
+            font=ctk.CTkFont(size=10, weight="bold"),
         )
         self.btn_test.pack(side="left", padx=2)
 
         self.test_stats = ctk.CTkLabel(
-            test_toolbar, text="Time — | Speed ​​— | Tokens —",
-            text_color="gray", font=ctk.CTkFont(size=9)
+            test_toolbar,
+            text="Time — | Speed ​​— | Tokens —",
+            text_color="gray",
+            font=ctk.CTkFont(size=9),
         )
         self.test_stats.pack(side="right", padx=3)
 
@@ -568,23 +549,15 @@ class OllamaManagerApp(ctk.CTk):
         self.prompt_box.pack(fill="x", padx=6, pady=(0, 4))
         self.prompt_box.insert("1.0", "Write a short text about your capabilities")
 
-        self.response_box = ctk.CTkTextbox(
-            self.test_frame, height=190, font=ctk.CTkFont(size=11)
-        )
+        self.response_box = ctk.CTkTextbox(self.test_frame, height=190, font=ctk.CTkFont(size=11))
         self.response_box.pack(fill="both", expand=True, padx=6, pady=(0, 6))
-
 
     # ========================================================
     # CONFIRMATION
     # ========================================================
 
     def confirm(self, title, message):
-        return messagebox.askyesno(
-            title,
-            message,
-            parent=self
-        )
-
+        return messagebox.askyesno(title, message, parent=self)
 
     # ========================================================
     # SERVER ACTIONS
@@ -592,117 +565,64 @@ class OllamaManagerApp(ctk.CTk):
 
     def confirm_start_server(self):
 
-        if not self.confirm(
-            "Launch of Ollama",
-            "Start Ollama server?"
-        ):
+        if not self.confirm("Launch of Ollama", "Start Ollama server?"):
             return
 
         self.start_server()
 
-
     def start_server(self):
 
         if ollama_api_available():
-            self.show_info(
-                "Ollama",
-                "The Ollama server is already running."
-            )
+            self.show_info("Ollama", "The Ollama server is already running.")
             return
 
-        self.run_background(
-            self._start_server_worker
-        )
-
+        self.run_background(self._start_server_worker)
 
     def _start_server_worker(self):
 
         if not os.path.exists(OLLAMA_PATH):
-            self.worker_queue.put(
-                (
-                    "error",
-                    "Ollama not found.\n\n"
-                    f"Путь:\n{OLLAMA_PATH}"
-                )
-            )
+            self.worker_queue.put(("error", f"Ollama not found.\n\nПуть:\n{OLLAMA_PATH}"))
             return
 
         try:
-
-            subprocess.Popen(
-                [
-                    OLLAMA_PATH,
-                    "serve"
-                ],
-                creationflags=subprocess.CREATE_NO_WINDOW
-            )
+            subprocess.Popen([OLLAMA_PATH, "serve"], creationflags=subprocess.CREATE_NO_WINDOW)
 
             # We are waiting for the API to appear
             for _ in range(30):
-
                 if ollama_api_available():
-
-                    self.worker_queue.put(
-                        (
-                            "message",
-                            "Ollama has been successfully launched."
-                        )
-                    )
+                    self.worker_queue.put(("message", "Ollama has been successfully launched."))
 
                     return
 
                 time.sleep(0.5)
 
-            self.worker_queue.put(
-                (
-                    "error",
-                    "Ollama was started but the API did not respond."
-                )
-            )
+            self.worker_queue.put(("error", "Ollama was started but the API did not respond."))
 
         except Exception as e:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    f"Launch error:\n{e}"
-                )
-            )
-
+            self.worker_queue.put(("error", f"Launch error:\n{e}"))
 
     def confirm_stop_server(self):
 
         if not self.confirm(
-            "Ollama stop",
-            "Stop Ollama server?\n\n"
-            "All running models will also be stopped."
+            "Ollama stop", "Stop Ollama server?\n\nAll running models will also be stopped."
         ):
             return
 
         self.stop_server()
 
-
     def stop_server(self):
 
-        self.run_background(
-            self._stop_server_worker
-        )
-
+        self.run_background(self._stop_server_worker)
 
     def _stop_server_worker(self):
 
         stopped = False
 
         try:
-
-            for proc in psutil.process_iter(
-                ["pid", "name"]
-            ):
-
+            for proc in psutil.process_iter(["pid", "name"]):
                 name = proc.info.get("name")
 
                 if name and name.lower() == "ollama.exe":
-
                     try:
                         proc.terminate()
                         stopped = True
@@ -712,46 +632,23 @@ class OllamaManagerApp(ctk.CTk):
             time.sleep(1)
 
             # If the process is still alive, we force it to terminate.
-            for proc in psutil.process_iter(
-                ["pid", "name"]
-            ):
-
+            for proc in psutil.process_iter(["pid", "name"]):
                 name = proc.info.get("name")
 
                 if name and name.lower() == "ollama.exe":
-
                     try:
                         proc.kill()
                     except Exception:
                         pass
 
             if stopped:
-
-                self.worker_queue.put(
-                    (
-                        "message",
-                        "Ollama stopped."
-                    )
-                )
+                self.worker_queue.put(("message", "Ollama stopped."))
 
             else:
-
-                self.worker_queue.put(
-                    (
-                        "message",
-                        "Ollama had already been stopped."
-                    )
-                )
+                self.worker_queue.put(("message", "Ollama had already been stopped."))
 
         except Exception as e:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    f"Stop error:\n{e}"
-                )
-            )
-
+            self.worker_queue.put(("error", f"Stop error:\n{e}"))
 
     # ========================================================
     # FORCE STOP — TASKKILL
@@ -765,39 +662,25 @@ class OllamaManagerApp(ctk.CTk):
             "The following will be stopped:\n"
             "• ollama.exe\n"
             "• ollama app.exe\n"
-            "• llama-server.exe"
+            "• llama-server.exe",
         ):
             return
 
-        self.run_background(
-            self._force_stop_ollama_worker
-        )
-
+        self.run_background(self._force_stop_ollama_worker)
 
     def _force_stop_ollama_worker(self):
 
         try:
-
-            processes = [
-                "ollama.exe",
-                "ollama app.exe",
-                "llama-server.exe"
-            ]
+            processes = ["ollama.exe", "ollama app.exe", "llama-server.exe"]
 
             stopped = []
 
             for process_name in processes:
-
                 result = subprocess.run(
-                    [
-                        "taskkill",
-                        "/f",
-                        "/im",
-                        process_name
-                    ],
+                    ["taskkill", "/f", "/im", process_name],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
-                    creationflags=subprocess.CREATE_NO_WINDOW
+                    creationflags=subprocess.CREATE_NO_WINDOW,
                 )
 
                 if result.returncode == 0:
@@ -809,38 +692,22 @@ class OllamaManagerApp(ctk.CTk):
                     "Forced stop completed.\n\n"
                     "Processes completed:\n"
                     + (
-                        "\n".join(
-                            f"• {name}"
-                            for name in stopped
-                        )
+                        "\n".join(f"• {name}" for name in stopped)
                         if stopped
                         else "• No active processes found."
-                    )
+                    ),
                 )
             )
 
         except Exception as e:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    f"Error in forced stop:\n{e}"
-                )
-            )
-
+            self.worker_queue.put(("error", f"Error in forced stop:\n{e}"))
 
     def confirm_restart_server(self):
 
-        if not self.confirm(
-            "Ollama Restart",
-            "Restart Ollama server?"
-        ):
+        if not self.confirm("Ollama Restart", "Restart Ollama server?"):
             return
 
-        self.run_background(
-            self._restart_server_worker
-        )
-
+        self.run_background(self._restart_server_worker)
 
     def _restart_server_worker(self):
 
@@ -850,62 +717,36 @@ class OllamaManagerApp(ctk.CTk):
 
         self._start_server_worker()
 
-
     # ========================================================
     # MODEL REFRESH
     # ========================================================
 
     def confirm_refresh(self):
 
-        if not self.confirm(
-            "Update",
-            "Update the list of installed models?"
-        ):
+        if not self.confirm("Update", "Update the list of installed models?"):
             return
 
         self.refresh_models()
-
 
     def refresh_models(self):
 
         if self.operation_running:
             return
 
-        self.run_background(
-            self._refresh_models_worker
-        )
-
+        self.run_background(self._refresh_models_worker)
 
     def _refresh_models_worker(self):
 
-        returncode, stdout, stderr = run_command(
-            [
-                OLLAMA_PATH,
-                "list"
-            ],
-            timeout=20
-        )
+        returncode, stdout, stderr = run_command([OLLAMA_PATH, "list"], timeout=20)
 
         if returncode != 0:
-
-            self.worker_queue.put(
-                (
-                    "models_error",
-                    stderr or "Failed to retrieve list of models."
-                )
-            )
+            self.worker_queue.put(("models_error", stderr or "Failed to retrieve list of models."))
 
             return
 
         models = self.parse_ollama_list(stdout)
 
-        self.worker_queue.put(
-            (
-                "models",
-                models
-            )
-        )
-
+        self.worker_queue.put(("models", models))
 
     def parse_ollama_list(self, output):
 
@@ -917,7 +758,6 @@ class OllamaManagerApp(ctk.CTk):
             return models
 
         for line in lines[1:]:
-
             line = line.strip()
 
             if not line:
@@ -925,20 +765,15 @@ class OllamaManagerApp(ctk.CTk):
 
             # NAME is usually at the beginning of the line.
             # The remaining columns are separated by spaces.
-            match = re.match(
-                r"^(\S+)\s+(\S+)\s+(.+?)\s{2,}(.+)$",
-                line
-            )
+            match = re.match(r"^(\S+)\s+(\S+)\s+(.+?)\s{2,}(.+)$", line)
 
             if match:
-
                 name = match.group(1)
                 model_id = match.group(2)
                 size = match.group(3).strip()
                 modified = match.group(4).strip()
 
             else:
-
                 parts = line.split()
 
                 if not parts:
@@ -955,15 +790,11 @@ class OllamaManagerApp(ctk.CTk):
                     "id": model_id,
                     "size": size,
                     "modified": modified,
-                    "description": DESCRIPTIONS.get(
-                        name,
-                        "Local Ollama model"
-                    )
+                    "description": DESCRIPTIONS.get(name, "Local Ollama model"),
                 }
             )
 
         return models
-
 
     # ========================================================
     # MODEL UI
@@ -978,21 +809,14 @@ class OllamaManagerApp(ctk.CTk):
         self.model_rows = {}
 
         if not models:
-
             ctk.CTkLabel(
-                self.models_frame,
-                text="No installed models found.",
-                text_color="gray"
-            ).pack(
-                pady=30
-            )
+                self.models_frame, text="No installed models found.", text_color="gray"
+            ).pack(pady=30)
 
             return
 
         for model in models:
-
             self.create_model_row(model)
-
 
     def create_model_row(self, model):
         frame = ctk.CTkFrame(self.models_frame, corner_radius=5)
@@ -1006,52 +830,33 @@ class OllamaManagerApp(ctk.CTk):
             command=lambda n=model["name"]: self.select_model(n),
             font=ctk.CTkFont(size=10),
             height=24,
-            width=20
+            width=20,
         )
         radio.pack(side="left", padx=(7, 4), pady=2)
 
         size_label = ctk.CTkLabel(
-            frame,
-            text=model["size"],
-            text_color="gray",
-            font=ctk.CTkFont(size=9)
+            frame, text=model["size"], text_color="gray", font=ctk.CTkFont(size=9)
         )
         size_label.pack(side="right", padx=7)
 
-        self.model_rows[model["name"]] = {
-            "frame": frame,
-            "radio": radio
-        }
+        self.model_rows[model["name"]] = {"frame": frame, "radio": radio}
 
     def select_model(self, model_name):
 
         self.current_selected_model = model_name
         self.model_selection_var.set(model_name)
 
-        self.selected_label.configure(
-            text=f"Selected: {model_name}"
-        )
+        self.selected_label.configure(text=f"Selected: {model_name}")
 
-        self.btn_cmd.configure(
-            state="normal"
-        )
+        self.btn_cmd.configure(state="normal")
 
-        self.btn_delete.configure(
-            state="normal"
-        )
+        self.btn_delete.configure(state="normal")
 
-        self.btn_unload.configure(
-            state="normal"
-        )
+        self.btn_unload.configure(state="normal")
 
-        self.btn_info.configure(
-            state="normal"
-        )
+        self.btn_info.configure(state="normal")
 
-        self.btn_test.configure(
-            state="normal"
-        )
-
+        self.btn_test.configure(state="normal")
 
     # ========================================================
     # MODEL INFO
@@ -1064,47 +869,22 @@ class OllamaManagerApp(ctk.CTk):
 
         if not self.confirm(
             "Model Information",
-            f"Get detailed information about:\n\n"
-            f"{self.current_selected_model}?"
+            f"Get detailed information about:\n\n{self.current_selected_model}?",
         ):
             return
 
-        self.run_background(
-            lambda: self._model_info_worker(
-                self.current_selected_model
-            )
-        )
-
+        self.run_background(lambda: self._model_info_worker(self.current_selected_model))
 
     def _model_info_worker(self, model):
 
-        returncode, stdout, stderr = run_command(
-            [
-                OLLAMA_PATH,
-                "show",
-                model
-            ],
-            timeout=30
-        )
+        returncode, stdout, stderr = run_command([OLLAMA_PATH, "show", model], timeout=30)
 
         if returncode != 0:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    stderr or "Unable to retrieve information."
-                )
-            )
+            self.worker_queue.put(("error", stderr or "Unable to retrieve information."))
 
             return
 
-        self.worker_queue.put(
-            (
-                "info",
-                stdout
-            )
-        )
-
+        self.worker_queue.put(("info", stdout))
 
     # ========================================================
     # DELETE MODEL
@@ -1118,53 +898,24 @@ class OllamaManagerApp(ctk.CTk):
             return
 
         if not self.confirm(
-            "Deleting a model",
-            f"Delete model?\n\n{model}\n\n"
-            "This action cannot be undone."
+            "Deleting a model", f"Delete model?\n\n{model}\n\nThis action cannot be undone."
         ):
             return
 
-        self.run_background(
-            lambda: self._delete_model_worker(model)
-        )
-
+        self.run_background(lambda: self._delete_model_worker(model))
 
     def _delete_model_worker(self, model):
 
-        returncode, stdout, stderr = run_command(
-            [
-                OLLAMA_PATH,
-                "rm",
-                model
-            ],
-            timeout=600
-        )
+        returncode, stdout, stderr = run_command([OLLAMA_PATH, "rm", model], timeout=600)
 
         if returncode != 0:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    stderr or f"Failed to delete {model}."
-                )
-            )
+            self.worker_queue.put(("error", stderr or f"Failed to delete {model}."))
 
             return
 
-        self.worker_queue.put(
-            (
-                "message",
-                f"Model removed:\n{model}"
-            )
-        )
+        self.worker_queue.put(("message", f"Model removed:\n{model}"))
 
-        self.worker_queue.put(
-            (
-                "refresh_after",
-                None
-            )
-        )
-
+        self.worker_queue.put(("refresh_after", None))
 
     # ========================================================
     # DOWNLOAD MODEL
@@ -1173,8 +924,7 @@ class OllamaManagerApp(ctk.CTk):
     def confirm_download_model(self):
 
         dialog = ctk.CTkInputDialog(
-            text="Enter the Ollama model name:\n\nFor example:\nqwen2.5:3b",
-            title="Скачать модель"
+            text="Enter the Ollama model name:\n\nFor example:\nqwen2.5:3b", title="Скачать модель"
         )
 
         model = dialog.get_input()
@@ -1191,92 +941,54 @@ class OllamaManagerApp(ctk.CTk):
             "Downloading the model",
             f"Download model?\n\n{model}\n\n"
             "The operation may take a long time "
-            "and require several gigabytes of disk space."
+            "and require several gigabytes of disk space.",
         ):
             return
 
         self.download_progress.set(0)
 
-        self.download_progress_label.configure(
-            text=f"Загрузка {model}... 0%"
-        )
+        self.download_progress_label.configure(text=f"Загрузка {model}... 0%")
 
-        self.run_background(
-            lambda: self._download_model_worker(model)
-        )
-
+        self.run_background(lambda: self._download_model_worker(model))
 
     def _download_model_worker(self, model):
 
         try:
-
             process = subprocess.Popen(
-                [
-                    OLLAMA_PATH,
-                    "pull",
-                    model
-                ],
+                [OLLAMA_PATH, "pull", model],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW
+                creationflags=subprocess.CREATE_NO_WINDOW,
             )
 
             output = []
 
             for line in process.stdout:
-
                 line = line.rstrip()
 
                 if line:
                     output.append(line)
 
-                self.worker_queue.put(
-                    (
-                        "progress",
-                        line
-                    )
-                )
+                self.worker_queue.put(("progress", line))
 
             process.wait()
 
             if process.returncode != 0:
-
                 self.worker_queue.put(
-                    (
-                        "error",
-                        "\n".join(output[-10:])
-                        or "Error downloading model."
-                    )
+                    ("error", "\n".join(output[-10:]) or "Error downloading model.")
                 )
 
                 return
 
-            self.worker_queue.put(
-                (
-                    "message",
-                    f"Model downloaded successfully:\n{model}"
-                )
-            )
+            self.worker_queue.put(("message", f"Model downloaded successfully:\n{model}"))
 
-            self.worker_queue.put(
-                (
-                    "refresh_after",
-                    None
-                )
-            )
+            self.worker_queue.put(("refresh_after", None))
 
         except Exception as e:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    f"Download error:\n{e}"
-                )
-            )
-
+            self.worker_queue.put(("error", f"Download error:\n{e}"))
 
     # ========================================================
     # RUN MODEL IN CMD
@@ -1289,14 +1001,10 @@ class OllamaManagerApp(ctk.CTk):
         if not model:
             return
 
-        if not self.confirm(
-            "Launching the model",
-            f"Open CMD and run the model?\n\n{model}"
-        ):
+        if not self.confirm("Launching the model", f"Open CMD and run the model?\n\n{model}"):
             return
 
         self.run_model_in_cmd(model)
-
 
     def run_model_in_cmd(self, model=None):
 
@@ -1306,22 +1014,10 @@ class OllamaManagerApp(ctk.CTk):
             return
 
         try:
-
-            subprocess.Popen(
-                [
-                    "cmd.exe",
-                    "/k",
-                    f'"{OLLAMA_PATH}" run "{model}"'
-                ]
-            )
+            subprocess.Popen(["cmd.exe", "/k", f'"{OLLAMA_PATH}" run "{model}"'])
 
         except Exception as e:
-
-            self.show_error(
-                "Error",
-                str(e)
-            )
-
+            self.show_error("Error", str(e))
 
     # ========================================================
     # LOADED MODELS / UNLOAD
@@ -1334,48 +1030,23 @@ class OllamaManagerApp(ctk.CTk):
         if not model:
             return
 
-        if not self.confirm(
-            "Unloading the model",
-            f"Unload model from RAM/VRAM?\n\n{model}"
-        ):
+        if not self.confirm("Unloading the model", f"Unload model from RAM/VRAM?\n\n{model}"):
             return
 
-        self.run_background(
-            lambda: self._unload_model_worker(model)
-        )
-
+        self.run_background(lambda: self._unload_model_worker(model))
 
     def _unload_model_worker(self, model):
 
-        returncode, stdout, stderr = run_command(
-            [
-                OLLAMA_PATH,
-                "stop",
-                model
-            ],
-            timeout=60
-        )
+        returncode, stdout, stderr = run_command([OLLAMA_PATH, "stop", model], timeout=60)
 
         if returncode != 0:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    stderr or f"Failed to upload {model}."
-                )
-            )
+            self.worker_queue.put(("error", stderr or f"Failed to upload {model}."))
 
             return
 
-        self.worker_queue.put(
-            (
-                "message",
-                f"Model uploaded:\n{model}"
-            )
-        )
+        self.worker_queue.put(("message", f"Model uploaded:\n{model}"))
 
         self.worker_queue.put(("refresh_loaded", None))
-
 
     def _run_cli_text(self, args, timeout=15):
         return run_command([OLLAMA_PATH, *args], timeout=timeout)
@@ -1390,12 +1061,13 @@ class OllamaManagerApp(ctk.CTk):
         if returncode != 0:
             self.worker_queue.put(("error", stderr or "ollama ps not executed."))
             return
-        self.worker_queue.put(("ps_output", stdout or "NAME    ID    SIZE    PROCESSOR    UNTIL\n(no models loaded)"))
+        self.worker_queue.put(
+            ("ps_output", stdout or "NAME    ID    SIZE    PROCESSOR    UNTIL\n(no models loaded)")
+        )
 
     def confirm_show_all_models(self):
         if not self.confirm(
-            "List of all models",
-            "Run the command:\n\nollama list\n\nShow full terminal output?"
+            "List of all models", "Run the command:\n\nollama list\n\nShow full terminal output?"
         ):
             return
         self.run_background(self._show_all_models_worker)
@@ -1445,7 +1117,6 @@ class OllamaManagerApp(ctk.CTk):
         _, stdout, _ = self._run_cli_text(["ps"], timeout=5)
         self.update_loaded_models(stdout or "")
 
-
     # ========================================================
     # PROMPT PRESETS
     # ========================================================
@@ -1459,16 +1130,9 @@ class OllamaManagerApp(ctk.CTk):
         if prompt is None:
             return
 
-        self.prompt_box.delete(
-            "1.0",
-            "end"
-        )
+        self.prompt_box.delete("1.0", "end")
 
-        self.prompt_box.insert(
-            "1.0",
-            prompt
-        )
-
+        self.prompt_box.insert("1.0", prompt)
 
     # ========================================================
     # SYSTEM MONITOR (без графиков)
@@ -1485,25 +1149,14 @@ class OllamaManagerApp(ctk.CTk):
         """
 
         try:
-
             result = subprocess.run(
-                [
-                    "typeperf",
-                    r"\GPU Engine(*)\Utilization Percentage",
-                    "-sc",
-                    "1",
-                    "-y"
-                ],
+                ["typeperf", r"\GPU Engine(*)\Utilization Percentage", "-sc", "1", "-y"],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
                 timeout=4,
-                creationflags=getattr(
-                    subprocess,
-                    "CREATE_NO_WINDOW",
-                    0
-                )
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
 
             if result.returncode != 0:
@@ -1512,20 +1165,15 @@ class OllamaManagerApp(ctk.CTk):
             values = []
 
             for line in result.stdout.splitlines():
-
                 if not line or line.startswith('"\\'):
                     continue
 
                 # typeperf CSV lines contain a timestamp followed by counters.
                 for part in line.split(",")[1:]:
-
                     part = part.strip().strip('"')
 
                     try:
-
-                        value = float(
-                            part.replace("%", "")
-                        )
+                        value = float(part.replace("%", ""))
 
                         if 0 <= value <= 1000:
                             values.append(value)
@@ -1536,17 +1184,10 @@ class OllamaManagerApp(ctk.CTk):
             if not values:
                 return None
 
-            return max(
-                0.0,
-                min(
-                    100.0,
-                    max(values)
-                )
-            )
+            return max(0.0, min(100.0, max(values)))
 
         except Exception:
             return None
-
 
     def system_monitor_loop(self):
         if not self.monitor_running:
@@ -1559,44 +1200,25 @@ class OllamaManagerApp(ctk.CTk):
                 gpu_load = self.get_gpu_load()
 
                 self.after(
-                    0,
-                    lambda: self.update_system_monitor(
-                        cpu_load,
-                        ram.used,
-                        ram.total,
-                        gpu_load
-                    )
+                    0, lambda: self.update_system_monitor(cpu_load, ram.used, ram.total, gpu_load)
                 )
             except Exception:
                 pass
 
-        threading.Thread(
-            target=worker,
-            daemon=True,
-            name="SystemMonitorWorker"
-        ).start()
+        threading.Thread(target=worker, daemon=True, name="SystemMonitorWorker").start()
 
         self.after(1200, self.system_monitor_loop)
 
-    def update_system_monitor(
-        self,
-        cpu_load,
-        ram_used,
-        ram_total,
-        gpu_load
-    ):
+    def update_system_monitor(self, cpu_load, ram_used, ram_total, gpu_load):
         cpu_percent = max(0.0, min(100.0, float(cpu_load or 0)))
-        ram_percent = (
-            (ram_used / ram_total) * 100
-            if ram_total > 0 else 0
-        )
+        ram_percent = (ram_used / ram_total) * 100 if ram_total > 0 else 0
         ram_percent = max(0.0, min(100.0, ram_percent))
 
         self.cpu_history.append(cpu_percent)
-        self.cpu_history = self.cpu_history[-self.max_history:]
+        self.cpu_history = self.cpu_history[-self.max_history :]
 
         self.ram_history.append(ram_percent)
-        self.ram_history = self.ram_history[-self.max_history:]
+        self.ram_history = self.ram_history[-self.max_history :]
 
         self.cpu_header.configure(text=f"CPU  {cpu_percent:.0f}%")
         self.cpu_bar.set(cpu_percent / 100)
@@ -1610,7 +1232,7 @@ class OllamaManagerApp(ctk.CTk):
             self.gpu_available = True
             gpu_load = max(0.0, min(100.0, float(gpu_load)))
             self.gpu_history.append(gpu_load)
-            self.gpu_history = self.gpu_history[-self.max_history:]
+            self.gpu_history = self.gpu_history[-self.max_history :]
 
             self.gpu_header.configure(text=f"GPU  {gpu_load:.0f}%")
             self.gpu_bar.set(gpu_load / 100)
@@ -1618,7 +1240,6 @@ class OllamaManagerApp(ctk.CTk):
             self.gpu_available = False
             self.gpu_header.configure(text="GPU  —")
             self.gpu_bar.set(0)
-
 
     # ========================================================
     # MODEL TEST
@@ -1631,102 +1252,48 @@ class OllamaManagerApp(ctk.CTk):
         if not model:
             return
 
-        prompt = self.prompt_box.get(
-            "1.0",
-            "end"
-        ).strip()
+        prompt = self.prompt_box.get("1.0", "end").strip()
 
         if not prompt:
-
-            self.show_error(
-                "Model test",
-                "Enter prompt."
-            )
+            self.show_error("Model test", "Enter prompt.")
 
             return
 
         if not self.confirm(
-            "Testing the model",
-            f"Run model test?\n\n{model}\n\n"
-            "The model can boot into RAM/VRAM."
+            "Testing the model", f"Run model test?\n\n{model}\n\nThe model can boot into RAM/VRAM."
         ):
             return
 
-        self.response_box.delete(
-            "1.0",
-            "end"
-        )
+        self.response_box.delete("1.0", "end")
 
-        self.response_box.insert(
-            "end",
-            "Generation...\n"
-        )
+        self.response_box.insert("end", "Generation...\n")
 
-        self.test_stats.configure(
-            text="Time: running..."
-        )
+        self.test_stats.configure(text="Time: running...")
 
-        self.run_background(
-            lambda: self._test_model_worker(
-                model,
-                prompt
-            )
-        )
+        self.run_background(lambda: self._test_model_worker(model, prompt))
 
-
-    def _test_model_worker(
-        self,
-        model,
-        prompt
-    ):
+    def _test_model_worker(self, model, prompt):
 
         try:
+            result, wall_time = api_generate(model, prompt)
 
-            result, wall_time = api_generate(
-                model,
-                prompt
-            )
+            response = result.get("response", "")
 
-            response = result.get(
-                "response",
-                ""
-            )
+            eval_count = result.get("eval_count", 0)
 
-            eval_count = result.get(
-                "eval_count",
-                0
-            )
+            eval_duration = result.get("eval_duration", 0)
 
-            eval_duration = result.get(
-                "eval_duration",
-                0
-            )
+            prompt_eval_count = result.get("prompt_eval_count", 0)
 
-            prompt_eval_count = result.get(
-                "prompt_eval_count",
-                0
-            )
-
-            total_duration = result.get(
-                "total_duration",
-                0
-            )
+            total_duration = result.get("total_duration", 0)
 
             # nanoseconds -> seconds
-            eval_seconds = (
-                eval_duration / 1_000_000_000
-                if eval_duration
-                else 0
-            )
+            eval_seconds = eval_duration / 1_000_000_000 if eval_duration else 0
 
             if eval_seconds > 0 and eval_count:
-
-                tokens_per_second = (
-                    eval_count / eval_seconds
-                )
+                tokens_per_second = eval_count / eval_seconds
 
             else:
-
                 tokens_per_second = 0
 
             self.worker_queue.put(
@@ -1739,40 +1306,22 @@ class OllamaManagerApp(ctk.CTk):
                         "wall_time": wall_time,
                         "eval_seconds": eval_seconds,
                         "tokens_per_second": tokens_per_second,
-                        "total_duration": total_duration
-                    }
+                        "total_duration": total_duration,
+                    },
                 )
             )
 
         except urllib.error.HTTPError as e:
-
             try:
-
-                error_body = e.read().decode(
-                    "utf-8",
-                    errors="replace"
-                )
+                error_body = e.read().decode("utf-8", errors="replace")
 
             except Exception:
-
                 error_body = str(e)
 
-            self.worker_queue.put(
-                (
-                    "error",
-                    f"Ollama API:\n{error_body}"
-                )
-            )
+            self.worker_queue.put(("error", f"Ollama API:\n{error_body}"))
 
         except Exception as e:
-
-            self.worker_queue.put(
-                (
-                    "error",
-                    f"Test error:\n{e}"
-                )
-            )
-
+            self.worker_queue.put(("error", f"Test error:\n{e}"))
 
     # ========================================================
     # BACKGROUND WORKERS
@@ -1790,166 +1339,88 @@ class OllamaManagerApp(ctk.CTk):
         def worker_wrapper():
 
             try:
-
                 function()
 
             finally:
-
                 # UI is re-enabled only after the actual worker finishes.
-                self.worker_queue.put(
-                    (
-                        "operation_done",
-                        None
-                    )
-                )
+                self.worker_queue.put(("operation_done", None))
 
-        thread = threading.Thread(
-            target=worker_wrapper,
-            daemon=True,
-            name="OllamaManagerWorker"
-        )
+        thread = threading.Thread(target=worker_wrapper, daemon=True, name="OllamaManagerWorker")
 
         thread.start()
-
 
     def process_worker_queue(self):
 
         try:
-
             while True:
-
                 action, data = self.worker_queue.get_nowait()
 
                 if action == "models":
-
                     self.display_models(data)
 
                 elif action == "models_error":
-
                     self.display_models([])
 
                 elif action == "message":
-
-                    if (
-                        isinstance(data, str)
-                        and data.startswith(
-                            "Model downloaded successfully:"
-                        )
-                    ):
-
+                    if isinstance(data, str) and data.startswith("Model downloaded successfully:"):
                         self.download_progress.set(1)
 
-                        self.download_progress_label.configure(
-                            text="Download complete — 100%"
-                        )
+                        self.download_progress_label.configure(text="Download complete — 100%")
 
-                    self.show_info(
-                        "Ollama",
-                        data
-                    )
+                    self.show_info("Ollama", data)
 
                 elif action == "error":
-
-                    if (
-                        isinstance(data, str)
-                        and (
-                            "downloads" in data.lower()
-                            or "download" in data.lower()
-                        )
+                    if isinstance(data, str) and (
+                        "downloads" in data.lower() or "download" in data.lower()
                     ):
+                        self.download_progress_label.configure(text="Loading error")
 
-                        self.download_progress_label.configure(
-                            text="Loading error"
-                        )
-
-                    self.show_error(
-                        "Error",
-                        data
-                    )
+                    self.show_error("Error", data)
 
                 elif action == "info":
-
-                    self.show_text_window(
-                        "Model Information",
-                        data,
-                        monospace=False
-                    )
+                    self.show_text_window("Model Information", data, monospace=False)
 
                 elif action == "ps_output":
-
                     self.update_loaded_models(data)
                     self.show_text_window("ollama ps", data, monospace=True)
 
                 elif action == "all_models_output":
-
                     self.show_text_window("List of all models — ollama list", data, monospace=True)
 
                 elif action == "refresh_after":
-
-                    self.after(
-                        300,
-                        self.refresh_models
-                    )
+                    self.after(300, self.refresh_models)
 
                 elif action == "refresh_loaded":
-
                     self.after(50, self.refresh_loaded_models_ui)
 
                 elif action == "progress":
-
                     if data:
-
                         line = str(data).strip()
 
-                        match = re.search(
-                            r"(\d{1,3})%",
-                            line
-                        )
+                        match = re.search(r"(\d{1,3})%", line)
 
                         if match:
+                            percent = max(0, min(100, int(match.group(1))))
 
-                            percent = max(
-                                0,
-                                min(
-                                    100,
-                                    int(match.group(1))
-                                )
-                            )
+                            self.download_progress.set(percent / 100)
 
-                            self.download_progress.set(
-                                percent / 100
-                            )
-
-                            self.download_progress_label.configure(
-                                text=f"Loading... {percent}%"
-                            )
+                            self.download_progress_label.configure(text=f"Loading... {percent}%")
 
                         else:
-
                             # Ollama sometimes reports status without interest.
-                            self.download_progress_label.configure(
-                                text=line[-70:]
-                            )
+                            self.download_progress_label.configure(text=line[-70:])
 
                 elif action == "operation_done":
-
                     self.operation_running = False
 
                     self.set_buttons_enabled(True)
 
                 elif action == "test_result":
-
                     result = data
 
-                    self.response_box.delete(
-                        "1.0",
-                        "end"
-                    )
+                    self.response_box.delete("1.0", "end")
 
-                    self.response_box.insert(
-                        "1.0",
-                        result["response"]
-                    )
+                    self.response_box.insert("1.0", result["response"])
 
                     self.test_stats.configure(
                         text=(
@@ -1964,14 +1435,9 @@ class OllamaManagerApp(ctk.CTk):
             pass
 
         finally:
-
             # Queue processing itself does not determine worker completion.
             # The worker sends an explicit operation_done event.
-            self.after(
-                100,
-                self.process_worker_queue
-            )
-
+            self.after(100, self.process_worker_queue)
 
     # ========================================================
     # BUTTON STATE
@@ -1989,27 +1455,19 @@ class OllamaManagerApp(ctk.CTk):
             self.btn_ps,
             self.btn_all_models,
             self.btn_download,
-            self.btn_refresh
+            self.btn_refresh,
         ]:
-
-            button.configure(
-                state=state
-            )
+            button.configure(state=state)
 
         if self.current_selected_model:
-
             for button in [
                 self.btn_cmd,
                 self.btn_delete,
                 self.btn_unload,
                 self.btn_info,
-                self.btn_test
+                self.btn_test,
             ]:
-
-                button.configure(
-                    state=state
-                )
-
+                button.configure(state=state)
 
     # ========================================================
     # STATUS MONITOR
@@ -2026,54 +1484,22 @@ class OllamaManagerApp(ctk.CTk):
             if api_running:
                 _, ps_output, _ = self._run_cli_text(["ps"], timeout=5)
 
-            self.after(
-                0,
-                lambda:
-                self.update_status(
-                    api_running,
-                    process_running,
-                    ps_output
-                )
-            )
+            self.after(0, lambda: self.update_status(api_running, process_running, ps_output))
 
-        threading.Thread(
-            target=worker,
-            daemon=True
-        ).start()
+        threading.Thread(target=worker, daemon=True).start()
 
-        self.after(
-            2000,
-            self.status_loop
-        )
+        self.after(2000, self.status_loop)
 
-
-    def update_status(
-        self,
-        api_running,
-        process_running,
-        ps_output=""
-    ):
+    def update_status(self, api_running, process_running, ps_output=""):
 
         if api_running:
-
-            self.status_label.configure(
-                text="OLLAMA SERVER IS WORKING",
-                text_color="#2ecc71"
-            )
+            self.status_label.configure(text="OLLAMA SERVER IS WORKING", text_color="#2ecc71")
 
         elif process_running:
-
-            self.status_label.configure(
-                text="STARTING...",
-                text_color="#f1c40f"
-            )
+            self.status_label.configure(text="STARTING...", text_color="#f1c40f")
 
         else:
-
-            self.status_label.configure(
-                text="STOPPED",
-                text_color="#e74c3c"
-            )
+            self.status_label.configure(text="STOPPED", text_color="#e74c3c")
 
         self.server_info.configure(
             text=(
@@ -2087,28 +1513,17 @@ class OllamaManagerApp(ctk.CTk):
         elif not api_running:
             self.update_loaded_models("")
 
-
     # ========================================================
     # DIALOGS
     # ========================================================
 
     def show_info(self, title, message):
 
-        messagebox.showinfo(
-            title,
-            message,
-            parent=self
-        )
-
+        messagebox.showinfo(title, message, parent=self)
 
     def show_error(self, title, message):
 
-        messagebox.showerror(
-            title,
-            message,
-            parent=self
-        )
-
+        messagebox.showerror(title, message, parent=self)
 
     def show_text_window(self, title, text, monospace=False):
 
@@ -2119,24 +1534,15 @@ class OllamaManagerApp(ctk.CTk):
         window.transient(self)
 
         textbox = ctk.CTkTextbox(
-            window,
-            font=ctk.CTkFont(
-                family="Consolas" if monospace else "Segoe UI",
-                size=12
-            )
+            window, font=ctk.CTkFont(family="Consolas" if monospace else "Segoe UI", size=12)
         )
         textbox.pack(fill="both", expand=True, padx=8, pady=8)
         textbox.insert("1.0", text)
         textbox.configure(state="enable")
 
         ctk.CTkButton(
-            window,
-            text="Close",
-            height=28,
-            command=window.destroy,
-            font=ctk.CTkFont(size=10)
+            window, text="Close", height=28, command=window.destroy, font=ctk.CTkFont(size=10)
         ).pack(fill="x", padx=8, pady=(0, 8))
-
 
     # ========================================================
     # CLOSE
@@ -2144,11 +1550,7 @@ class OllamaManagerApp(ctk.CTk):
 
     def on_close(self):
 
-        if self.confirm(
-            "Exit",
-            "Close Ollama Manager?"
-        ):
-
+        if self.confirm("Exit", "Close Ollama Manager?"):
             self.monitor_running = False
             self.destroy()
 
@@ -2158,7 +1560,6 @@ class OllamaManagerApp(ctk.CTk):
 # ============================================================
 
 if __name__ == "__main__":
-
     app = OllamaManagerApp()
 
     app.mainloop()

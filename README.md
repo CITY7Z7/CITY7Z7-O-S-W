@@ -64,6 +64,29 @@ The program will open a window with panels: on the left are server controls and 
 - `OlamaStartWin_v1.5.0.py` — main application script
 - `OlamaStartWin_v1.5.0.png` — interface screenshot/icon
 
+## Development
+
+Install dependencies for local development:
+
+```bash
+python -m pip install ".[dev]"
+```
+
+Run checks:
+
+```bash
+python -m ruff format --check .
+python -m ruff check .
+python -m mypy
+python -m pytest
+```
+
+Enable pre-commit hooks:
+
+```bash
+pre-commit install
+```
+
 ## License
 
-MIT
+Apache-2.0
