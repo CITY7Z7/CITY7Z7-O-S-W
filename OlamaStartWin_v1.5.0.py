@@ -1133,82 +1133,7 @@ class OllamaManagerApp(ctk.CTk):
         try:
             while True:
                 action, data = self.worker_queue.get_nowait()
-
-                if action == "models":
-                    self.display_models(data)
-
-                elif action == "models_error":
-                    self.display_models([])
-
-                elif action == "message":
-                    if isinstance(data, str) and data.startswith("Model downloaded successfully:"):
-                        self.download_progress.set(1)
-
-                        self.download_progress_label.configure(text="Download complete — 100%")
-
-                    self.show_info("Ollama", data)
-
-                elif action == "error":
-                    if isinstance(data, str) and (
-                        "downloads" in data.lower() or "download" in data.lower()
-                    ):
-                        self.download_progress_label.configure(text="Loading error")
-
-                    self.show_error("Error", data)
-
-                elif action == "info":
-                    self.show_text_window("Model Information", data, monospace=False)
-
-                elif action == "ps_output":
-                    self.update_loaded_models(data)
-                    self.show_text_window("ollama ps", data, monospace=True)
-
-                elif action == "all_models_output":
-                    self.show_text_window("List of all models — ollama list", data, monospace=True)
-
-                elif action == "refresh_after":
-                    self.after(300, self.refresh_models)
-
-                elif action == "refresh_loaded":
-                    self.after(50, self.refresh_loaded_models_ui)
-
-                elif action == "progress":
-                    if data:
-                        line = str(data).strip()
-
-                        match = re.search(r"(\d{1,3})%", line)
-
-                        if match:
-                            percent = max(0, min(100, int(match.group(1))))
-
-                            self.download_progress.set(percent / 100)
-
-                            self.download_progress_label.configure(text=f"Loading... {percent}%")
-
-                        else:
-                            # Ollama sometimes reports status without interest.
-                            self.download_progress_label.configure(text=line[-70:])
-
-                elif action == "operation_done":
-                    self.operation_running = False
-
-                    self.set_buttons_enabled(True)
-
-                elif action == "test_result":
-                    result = data
-
-                    self.response_box.delete("1.0", "end")
-
-                    self.response_box.insert("1.0", result["response"])
-
-                    self.test_stats.configure(
-                        text=(
-                            f"Time: {result['wall_time']:.2f} s    "
-                            f"Speed: "
-                            f"{result['tokens_per_second']:.2f} tok/s    "
-                            f"Tokens: {result['eval_count']}"
-                        )
-                    )
+                self._handle_worker_event(action, data)
 
         except queue.Empty:
             pass
@@ -1217,6 +1142,96 @@ class OllamaManagerApp(ctk.CTk):
             # Queue processing itself does not determine worker completion.
             # The worker sends an explicit operation_done event.
             self.after(100, self.process_worker_queue)
+
+    def _handle_worker_event(self, action, data):
+        handlers = {
+            "models": self._handle_models_event,
+            "models_error": self._handle_models_error_event,
+            "message": self._handle_message_event,
+            "error": self._handle_error_event,
+            "info": self._handle_info_event,
+            "ps_output": self._handle_ps_output_event,
+            "all_models_output": self._handle_all_models_output_event,
+            "refresh_after": self._handle_refresh_after_event,
+            "refresh_loaded": self._handle_refresh_loaded_event,
+            "progress": self._handle_progress_event,
+            "operation_done": self._handle_operation_done_event,
+            "test_result": self._handle_test_result_event,
+        }
+        handler = handlers.get(action)
+        if handler is not None:
+            handler(data)
+        else:
+            logger.debug("Unknown worker queue action: %s", action)
+
+    def _handle_models_event(self, data):
+        self.display_models(data)
+
+    def _handle_models_error_event(self, _data):
+        self.display_models([])
+
+    def _handle_message_event(self, data):
+        if isinstance(data, str) and data.startswith("Model downloaded successfully:"):
+            self.download_progress.set(1)
+            self.download_progress_label.configure(text="Download complete - 100%")
+
+        self.show_info("Ollama", data)
+
+    def _handle_error_event(self, data):
+        if isinstance(data, str) and ("downloads" in data.lower() or "download" in data.lower()):
+            self.download_progress_label.configure(text="Loading error")
+
+        self.show_error("Error", data)
+
+    def _handle_info_event(self, data):
+        self.show_text_window("Model Information", data, monospace=False)
+
+    def _handle_ps_output_event(self, data):
+        self.update_loaded_models(data)
+        self.show_text_window("ollama ps", data, monospace=True)
+
+    def _handle_all_models_output_event(self, data):
+        self.show_text_window("List of all models - ollama list", data, monospace=True)
+
+    def _handle_refresh_after_event(self, _data):
+        self.after(300, self.refresh_models)
+
+    def _handle_refresh_loaded_event(self, _data):
+        self.after(50, self.refresh_loaded_models_ui)
+
+    def _handle_progress_event(self, data):
+        if not data:
+            return
+
+        line = str(data).strip()
+        match = re.search(r"(\d{1,3})%", line)
+
+        if match:
+            percent = max(0, min(100, int(match.group(1))))
+            self.download_progress.set(percent / 100)
+            self.download_progress_label.configure(text=f"Loading... {percent}%")
+        else:
+            # Ollama sometimes reports status without interest.
+            self.download_progress_label.configure(text=line[-70:])
+
+    def _handle_operation_done_event(self, _data):
+        self.operation_running = False
+        self.set_buttons_enabled(True)
+
+    def _handle_test_result_event(self, data):
+        result = data
+
+        self.response_box.delete("1.0", "end")
+        self.response_box.insert("1.0", result["response"])
+
+        self.test_stats.configure(
+            text=(
+                f"Time: {result['wall_time']:.2f} s    "
+                f"Speed: "
+                f"{result['tokens_per_second']:.2f} tok/s    "
+                f"Tokens: {result['eval_count']}"
+            )
+        )
 
     # ========================================================
     # BUTTON STATE
