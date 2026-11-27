@@ -70,16 +70,11 @@ class OllamaManagerApp(ctk.CTk):
         self.loaded_model_names = []
         self.model_rows = {}
         self.model_selection_var = ctk.StringVar(value="")
-        self.loaded_model_details = ""
 
         self.worker_queue = queue.Queue()
         self.operation_running = False
 
         # System monitor
-        self.ram_history = []
-        self.gpu_history = []
-        self.cpu_history = []
-        self.max_history = 60
         self.gpu_available = None
         self.monitor_running = True
 
@@ -919,12 +914,10 @@ class OllamaManagerApp(ctk.CTk):
         if ps_output is None:
             if not ollama_api_available():
                 self.loaded_model_names = []
-                self.loaded_model_details = ""
                 return
             returncode, ps_output, stderr = self._run_cli_text(["ps"], timeout=10)
             if returncode != 0:
                 self.loaded_model_names = []
-                self.loaded_model_details = ""
                 return
 
         lines = [line.rstrip() for line in ps_output.splitlines() if line.strip()]
@@ -937,7 +930,6 @@ class OllamaManagerApp(ctk.CTk):
                     loaded.append(parts[0])
 
         self.loaded_model_names = loaded
-        self.loaded_model_details = ps_output.strip()
 
         if loaded:
             text = "Uploaded model:\n" + "\n".join(loaded)
@@ -1028,12 +1020,6 @@ class OllamaManagerApp(ctk.CTk):
         ram_percent = (ram_used / ram_total) * 100 if ram_total > 0 else 0
         ram_percent = max(0.0, min(100.0, ram_percent))
 
-        self.cpu_history.append(cpu_percent)
-        self.cpu_history = self.cpu_history[-self.max_history :]
-
-        self.ram_history.append(ram_percent)
-        self.ram_history = self.ram_history[-self.max_history :]
-
         self.cpu_header.configure(text=f"CPU  {cpu_percent:.0f}%")
         self.cpu_bar.set(cpu_percent / 100)
 
@@ -1045,8 +1031,6 @@ class OllamaManagerApp(ctk.CTk):
         if gpu_load is not None:
             self.gpu_available = True
             gpu_load = max(0.0, min(100.0, float(gpu_load)))
-            self.gpu_history.append(gpu_load)
-            self.gpu_history = self.gpu_history[-self.max_history :]
 
             self.gpu_header.configure(text=f"GPU  {gpu_load:.0f}%")
             self.gpu_bar.set(gpu_load / 100)
