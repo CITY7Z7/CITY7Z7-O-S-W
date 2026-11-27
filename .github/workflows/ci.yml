@@ -35,6 +35,7 @@ jobs:
         run: |
           python -m py_compile OlamaStartWin_v1.5.0.py
           python -m py_compile ollama_client.py
+          python -m py_compile system_monitor.py
 
       - name: Pytest
         run: python -m pytest

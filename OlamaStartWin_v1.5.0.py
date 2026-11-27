@@ -21,6 +21,7 @@ from ollama_client import (
     parse_ollama_list,
     run_command,
 )
+from system_monitor import parse_typeperf_gpu_output
 
 # ============================================================
 # CONFIGURATION
@@ -997,29 +998,7 @@ class OllamaManagerApp(ctk.CTk):
             if result.returncode != 0:
                 return None
 
-            values = []
-
-            for line in result.stdout.splitlines():
-                if not line or line.startswith('"\\'):
-                    continue
-
-                # typeperf CSV lines contain a timestamp followed by counters.
-                for part in line.split(",")[1:]:
-                    part = part.strip().strip('"')
-
-                    try:
-                        value = float(part.replace("%", ""))
-
-                        if 0 <= value <= 1000:
-                            values.append(value)
-
-                    except ValueError:
-                        continue
-
-            if not values:
-                return None
-
-            return max(0.0, min(100.0, max(values)))
+            return parse_typeperf_gpu_output(result.stdout)
 
         except Exception:
             return None

@@ -23,7 +23,7 @@ dev = [
 ]
 
 [tool.setuptools]
-py-modules = ["ollama_client"]
+py-modules = ["ollama_client", "system_monitor"]
 
 [tool.ruff]
 target-version = "py310"
@@ -47,7 +47,7 @@ pythonpath = ["."]
 
 [tool.mypy]
 python_version = "3.10"
-files = ["tests", "ollama_client.py"]
+files = ["tests", "ollama_client.py", "system_monitor.py"]
 ignore_missing_imports = true
 warn_unused_ignores = true
 show_error_codes = true
