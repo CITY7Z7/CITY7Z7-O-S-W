@@ -169,6 +169,46 @@ def api_generate(model, prompt):
     return result, wall_time
 
 
+def parse_ollama_list(output):
+    models = []
+    lines = output.splitlines()
+
+    if len(lines) <= 1:
+        return models
+
+    for line in lines[1:]:
+        line = line.strip()
+        if not line:
+            continue
+
+        match = re.match(r"^(\S+)\s+(\S+)\s+(.+?)\s{2,}(.+)$", line)
+        if match:
+            name = match.group(1)
+            model_id = match.group(2)
+            size = match.group(3).strip()
+            modified = match.group(4).strip()
+        else:
+            parts = line.split()
+            if not parts:
+                continue
+            name = parts[0]
+            model_id = parts[1] if len(parts) > 1 else ""
+            size = parts[2] if len(parts) > 2 else ""
+            modified = " ".join(parts[3:])
+
+        models.append(
+            {
+                "name": name,
+                "id": model_id,
+                "size": size,
+                "modified": modified,
+                "description": DESCRIPTIONS.get(name, "Local Ollama model"),
+            }
+        )
+
+    return models
+
+
 # ============================================================
 # MAIN APPLICATION
 # ============================================================
@@ -183,7 +223,8 @@ class OllamaManagerApp(ctk.CTk):
         self.minsize(900, 620)
 
         self.current_selected_model = None
-        self.loaded_models = []
+        self.installed_models = []
+        self.loaded_model_names = []
         self.model_rows = {}
         self.model_selection_var = ctk.StringVar(value="")
         self.loaded_model_details = ""
@@ -744,57 +785,9 @@ class OllamaManagerApp(ctk.CTk):
 
             return
 
-        models = self.parse_ollama_list(stdout)
+        models = parse_ollama_list(stdout)
 
         self.worker_queue.put(("models", models))
-
-    def parse_ollama_list(self, output):
-
-        models = []
-
-        lines = output.splitlines()
-
-        if len(lines) <= 1:
-            return models
-
-        for line in lines[1:]:
-            line = line.strip()
-
-            if not line:
-                continue
-
-            # NAME is usually at the beginning of the line.
-            # The remaining columns are separated by spaces.
-            match = re.match(r"^(\S+)\s+(\S+)\s+(.+?)\s{2,}(.+)$", line)
-
-            if match:
-                name = match.group(1)
-                model_id = match.group(2)
-                size = match.group(3).strip()
-                modified = match.group(4).strip()
-
-            else:
-                parts = line.split()
-
-                if not parts:
-                    continue
-
-                name = parts[0]
-                model_id = parts[1] if len(parts) > 1 else ""
-                size = parts[2] if len(parts) > 2 else ""
-                modified = " ".join(parts[3:])
-
-            models.append(
-                {
-                    "name": name,
-                    "id": model_id,
-                    "size": size,
-                    "modified": modified,
-                    "description": DESCRIPTIONS.get(name, "Local Ollama model"),
-                }
-            )
-
-        return models
 
     # ========================================================
     # MODEL UI
@@ -805,7 +798,7 @@ class OllamaManagerApp(ctk.CTk):
         for widget in self.models_frame.winfo_children():
             widget.destroy()
 
-        self.loaded_models = models
+        self.installed_models = models
         self.model_rows = {}
 
         if not models:
@@ -1082,12 +1075,12 @@ class OllamaManagerApp(ctk.CTk):
     def update_loaded_models(self, ps_output=None):
         if ps_output is None:
             if not ollama_api_available():
-                self.loaded_models = []
+                self.loaded_model_names = []
                 self.loaded_model_details = ""
                 return
             returncode, ps_output, stderr = self._run_cli_text(["ps"], timeout=10)
             if returncode != 0:
-                self.loaded_models = []
+                self.loaded_model_names = []
                 self.loaded_model_details = ""
                 return
 
@@ -1100,13 +1093,13 @@ class OllamaManagerApp(ctk.CTk):
                 if parts:
                     loaded.append(parts[0])
 
-        self.loaded_models = loaded
+        self.loaded_model_names = loaded
         self.loaded_model_details = ps_output.strip()
 
         if loaded:
             text = "Uploaded model:\n" + "\n".join(loaded)
         else:
-            text = "Uploaded model:\n—"
+            text = "Uploaded model:\n-"
 
         self.loaded_model_label.configure(text=text)
 
