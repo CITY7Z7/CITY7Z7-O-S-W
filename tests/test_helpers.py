@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from ollama_client import build_generation_stats, format_bytes, parse_ollama_list
+import sys
+
+from ollama_client import build_generation_stats, format_bytes, parse_ollama_list, run_command
 
 
 def test_format_bytes_formats_units() -> None:
@@ -58,3 +60,21 @@ def test_build_generation_stats_handles_missing_duration() -> None:
     assert stats["eval_count"] == 0
     assert stats["eval_seconds"] == 0
     assert stats["tokens_per_second"] == 0
+
+
+def test_run_command_returns_stdout() -> None:
+    code, stdout, stderr = run_command([sys.executable, "-c", "print('ok')"], timeout=10)
+
+    assert code == 0
+    assert stdout == "ok"
+    assert stderr == ""
+
+
+def test_run_command_reports_timeout() -> None:
+    code, stdout, stderr = run_command(
+        [sys.executable, "-c", "import time; time.sleep(5)"], timeout=0.1
+    )
+
+    assert code == -1
+    assert stdout == ""
+    assert "exceeded" in stderr.lower()
