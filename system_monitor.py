@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 
 def parse_typeperf_gpu_output(output: str) -> float | None:
     """
@@ -31,3 +33,22 @@ def parse_typeperf_gpu_output(output: str) -> float | None:
         return None
 
     return max(0.0, min(100.0, max(values)))
+
+
+def clamp_percent(value: Any) -> float:
+    try:
+        number = float(value or 0)
+    except Exception:
+        number = 0.0
+    return max(0.0, min(100.0, number))
+
+
+def ram_usage_percent(used: Any, total: Any) -> float:
+    try:
+        used_value = float(used)
+        total_value = float(total)
+    except Exception:
+        return 0.0
+    if total_value <= 0:
+        return 0.0
+    return clamp_percent((used_value / total_value) * 100)

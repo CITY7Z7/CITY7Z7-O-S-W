@@ -22,7 +22,7 @@ from ollama_client import (
     parse_ollama_list,
     run_command,
 )
-from system_monitor import parse_typeperf_gpu_output
+from system_monitor import clamp_percent, parse_typeperf_gpu_output, ram_usage_percent
 
 logger = logging.getLogger(__name__)
 
@@ -1020,9 +1020,8 @@ class OllamaManagerApp(ctk.CTk):
         self.after(1200, self.system_monitor_loop)
 
     def update_system_monitor(self, cpu_load, ram_used, ram_total, gpu_load):
-        cpu_percent = max(0.0, min(100.0, float(cpu_load or 0)))
-        ram_percent = (ram_used / ram_total) * 100 if ram_total > 0 else 0
-        ram_percent = max(0.0, min(100.0, ram_percent))
+        cpu_percent = clamp_percent(cpu_load)
+        ram_percent = ram_usage_percent(ram_used, ram_total)
 
         self.cpu_header.configure(text=f"CPU  {cpu_percent:.0f}%")
         self.cpu_bar.set(cpu_percent / 100)
@@ -1034,7 +1033,7 @@ class OllamaManagerApp(ctk.CTk):
 
         if gpu_load is not None:
             self.gpu_available = True
-            gpu_load = max(0.0, min(100.0, float(gpu_load)))
+            gpu_load = clamp_percent(gpu_load)
 
             self.gpu_header.configure(text=f"GPU  {gpu_load:.0f}%")
             self.gpu_bar.set(gpu_load / 100)
