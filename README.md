@@ -15,7 +15,7 @@ The program is Windows-based and uses system calls and Windows utilities to asse
 ## Requirements
 
 - Windows 10/11
-- Python 3.8+
+- Python 3.10+
 - Ollama (in the PATH or installed in the user's default directory)
 - Python dependencies:
 - customtkinter
@@ -61,8 +61,11 @@ The program will open a window with panels: on the left are server controls and 
 
 ## Files
 
-- `OlamaStartWin_v1.5.0.py` — main application script
-- `OlamaStartWin_v1.5.0.png` — interface screenshot/icon
+- `OlamaStartWin_v1.5.0.py` - main GUI application script
+- `ollama_client.py` - Ollama CLI/HTTP helpers and model parsing
+- `system_monitor.py` - system metric normalization and GPU typeperf parsing
+- `tests/` - automated pytest checks
+- `OlamaStartWin_v1.5.0.png` - interface screenshot/icon
 
 ## Development
 
