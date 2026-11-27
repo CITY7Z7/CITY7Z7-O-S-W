@@ -464,7 +464,7 @@ class OllamaManagerApp(ctk.CTk):
     def _start_server_worker(self):
 
         if not os.path.exists(OLLAMA_PATH):
-            self.worker_queue.put(("error", f"Ollama not found.\n\nПуть:\n{OLLAMA_PATH}"))
+            self.worker_queue.put(("error", f"Ollama not found.\n\nPath:\n{OLLAMA_PATH}"))
             return
 
         try:
@@ -759,7 +759,7 @@ class OllamaManagerApp(ctk.CTk):
     def confirm_download_model(self):
 
         dialog = ctk.CTkInputDialog(
-            text="Enter the Ollama model name:\n\nFor example:\nqwen2.5:3b", title="Скачать модель"
+            text="Enter the Ollama model name:\n\nFor example:\nqwen2.5:3b", title="Download model"
         )
 
         model = dialog.get_input()
@@ -782,7 +782,7 @@ class OllamaManagerApp(ctk.CTk):
 
         self.download_progress.set(0)
 
-        self.download_progress_label.configure(text=f"Загрузка {model}... 0%")
+        self.download_progress_label.configure(text=f"Downloading {model}... 0%")
 
         self.run_background(lambda: self._download_model_worker(model))
 
@@ -970,7 +970,7 @@ class OllamaManagerApp(ctk.CTk):
         self.prompt_box.insert("1.0", prompt)
 
     # ========================================================
-    # SYSTEM MONITOR (без графиков)
+    # SYSTEM MONITOR
     # ========================================================
 
     def get_gpu_load(self):
@@ -1228,7 +1228,7 @@ class OllamaManagerApp(ctk.CTk):
 
                     self.test_stats.configure(
                         text=(
-                            f"Time: {result['wall_time']:.2f} с    "
+                            f"Time: {result['wall_time']:.2f} s    "
                             f"Speed: "
                             f"{result['tokens_per_second']:.2f} tok/s    "
                             f"Tokens: {result['eval_count']}"
