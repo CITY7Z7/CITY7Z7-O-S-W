@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import logging
 import re
@@ -5,6 +7,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 
 import psutil
 
@@ -12,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 OLLAMA_HOST = "http://127.0.0.1:11434"
 
-DESCRIPTIONS = {
+DESCRIPTIONS: dict[str, str] = {
     "qwen2.5-coder:0.5b": "An ultra-lightweight model for on-the-fly code completion",
     "qwen2.5-coder:1.5b": "A fast coding assistant for low-end PCs and laptops",
     "qwen2.5-coder:3b": "A balanced mini-model for code generation",
@@ -32,23 +35,23 @@ DESCRIPTIONS = {
 }
 
 
-def format_bytes(value):
+def format_bytes(value: Any) -> str:
     try:
-        value = float(value)
+        number = float(value)
     except Exception:
         return str(value)
 
     units = ["B", "KB", "MB", "GB", "TB"]
 
     for unit in units:
-        if value < 1024:
-            return f"{value:.1f} {unit}"
-        value /= 1024
+        if number < 1024:
+            return f"{number:.1f} {unit}"
+        number /= 1024
 
-    return f"{value:.1f} PB"
+    return f"{number:.1f} PB"
 
 
-def run_command(args, timeout=None):
+def run_command(args: list[str], timeout: float | None = None) -> tuple[int, str, str]:
     try:
         result = subprocess.run(
             args,
@@ -66,7 +69,7 @@ def run_command(args, timeout=None):
         return -1, "", str(e)
 
 
-def ollama_process_running():
+def ollama_process_running() -> bool:
     """
     Checks for the presence of the Ollama process.
     """
@@ -84,7 +87,7 @@ def ollama_process_running():
     return False
 
 
-def ollama_api_available(host=OLLAMA_HOST):
+def ollama_api_available(host: str = OLLAMA_HOST) -> bool:
     """
     Checks the real Ollama API.
     """
@@ -100,7 +103,7 @@ def ollama_api_available(host=OLLAMA_HOST):
         return False
 
 
-def api_generate(model, prompt, host=OLLAMA_HOST):
+def api_generate(model: str, prompt: str, host: str = OLLAMA_HOST) -> tuple[dict[str, Any], float]:
     """
     Starts generation via Ollama API.
 
@@ -132,7 +135,7 @@ def api_generate(model, prompt, host=OLLAMA_HOST):
     return result, wall_time
 
 
-def build_generation_stats(result, wall_time):
+def build_generation_stats(result: dict[str, Any], wall_time: float) -> dict[str, Any]:
     response = result.get("response", "")
     eval_count = result.get("eval_count", 0)
     eval_duration = result.get("eval_duration", 0)
@@ -153,8 +156,8 @@ def build_generation_stats(result, wall_time):
     }
 
 
-def parse_ollama_list(output):
-    models = []
+def parse_ollama_list(output: str) -> list[dict[str, str]]:
+    models: list[dict[str, str]] = []
     lines = output.splitlines()
 
     if len(lines) <= 1:
