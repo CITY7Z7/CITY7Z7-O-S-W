@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ollama-control-manager"
+name = "city7z7-o-s-w"
 version = "1.5.0"
 description = "Windows GUI manager for a local Ollama server."
 readme = "README.md"
@@ -17,7 +17,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "mypy>=1.10",
-  "pre-commit>=3.7",
   "pytest>=8.0",
   "ruff>=0.6",
 ]

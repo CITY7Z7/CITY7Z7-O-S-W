@@ -1,10 +1,9 @@
-# OlamaStartWin_v1.5.0
+# CITY7Z7-O-S-W
 
 A simple manager for managing a local Ollama server on Windows.
 
-Download link: [Download the latest version](https://github.com/CITY7Z7/OlamaStartWin_v1.5.0/releases/download/graphical_manager_for_Windows/OlamaStartWin_v1.5.0.exe)
 
-![OlamaStartWin_v1.5.0](OlamaStartWin_v1.5.0.png)
+![CITY7Z7-O-S-W](CITY7Z7-O-S-W.png)
 
 ## Brief Description
 
@@ -49,24 +48,24 @@ By default, the application tries to find `ollama` in the PATH; if not, it uses 
 
 Run the program:
 
-python OlamaStartWin_v1.5.0.py
+python CITY7Z7-O-S-W.py
 
 The program will open a window with panels: on the left are server controls and operation buttons, on the right are a list of models and a monitor, and at the bottom are a prompt input field and a response area.
 
 ## Notes and Limitations
 
 - The application is designed for Windows and uses Windows-specific flags and utilities (e.g., `creationflags=subprocess.CREATE_NO_WINDOW`, `taskkill`, `typeperf`). Errors may occur on Linux/macOS.
-- For correct operation, Olama must be installed and have access to its local API.
+- For correct operation, Ollama must be installed and have access to its local API.
 - The application launches external processes and uses user privileges – please be careful when loading/deleting models.
 
 ## Files
 
-- `OlamaStartWin_v1.5.0.py` - main GUI application script
+- `CITY7Z7-O-S-W.py` - main GUI application script
 - `ollama_client.py` - Ollama CLI/HTTP helpers and model parsing
 - `system_monitor.py` - system metric normalization and GPU typeperf parsing
 - `tests/` - automated pytest checks
-- `packaging/OlamaStartWin_v1.5.0.spec` - PyInstaller build spec
-- `OlamaStartWin_v1.5.0.png` - interface screenshot/icon
+- `packaging/CITY7Z7-O-S-W.spec` - PyInstaller build spec
+- `CITY7Z7-O-S-W.png` - interface screenshot/icon
 
 ## Development
 
@@ -85,19 +84,13 @@ python -m mypy
 python -m pytest
 ```
 
-Enable pre-commit hooks:
-
-```bash
-pre-commit install
-```
-
 Build standalone EXE (optional):
 
 ```bash
 python -m pip install pyinstaller
-pyinstaller packaging/OlamaStartWin_v1.5.0.spec
+pyinstaller packaging/CITY7Z7-O-S-W.spec
 ```
 
 ## License
 
-Apache-2.0
+MIT

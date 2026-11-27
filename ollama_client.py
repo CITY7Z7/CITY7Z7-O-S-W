@@ -16,16 +16,22 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "DESCRIPTIONS",
     "OLLAMA_HOST",
+    "OLLAMA_PROCESS_NAMES",
     "api_generate",
     "build_generation_stats",
     "format_bytes",
+    "is_safe_model_name",
     "ollama_api_available",
     "ollama_process_running",
     "parse_ollama_list",
+    "parse_progress_percent",
     "run_command",
 ]
 
 OLLAMA_HOST = "http://127.0.0.1:11434"
+
+# Single list of Ollama processes, used by both STOP and SOS.
+OLLAMA_PROCESS_NAMES = ("ollama.exe", "ollama app.exe", "llama-server.exe")
 
 DESCRIPTIONS: dict[str, str] = {
     "qwen2.5-coder:0.5b": "An ultra-lightweight model for on-the-fly code completion",
@@ -168,6 +174,21 @@ def build_generation_stats(result: dict[str, Any], wall_time: float) -> dict[str
     }
 
 
+def is_safe_model_name(name: Any) -> bool:
+    # Only chars Ollama model names use; blocks cmd.exe injection via '"', '&', '|' etc.
+    return isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9._:/-]+", name) is not None
+
+
+def parse_progress_percent(line: Any) -> int | None:
+    # Ollama pull lines can carry two percents; the last one is the current part.
+    if not isinstance(line, str) or not line:
+        return None
+    matches = re.findall(r"(\d{1,3})%", line)
+    if not matches:
+        return None
+    return max(0, min(100, int(matches[-1])))
+
+
 def parse_ollama_list(output: str) -> list[dict[str, str]]:
     models: list[dict[str, str]] = []
     lines = output.splitlines()
@@ -181,19 +202,13 @@ def parse_ollama_list(output: str) -> list[dict[str, str]]:
             continue
 
         match = re.match(r"^(\S+)\s+(\S+)\s+(.+?)\s{2,}(.+)$", line)
-        if match:
-            name = match.group(1)
-            model_id = match.group(2)
-            size = match.group(3).strip()
-            modified = match.group(4).strip()
-        else:
-            parts = line.split()
-            if not parts:
-                continue
-            name = parts[0]
-            model_id = parts[1] if len(parts) > 1 else ""
-            size = parts[2] if len(parts) > 2 else ""
-            modified = " ".join(parts[3:])
+        if not match:
+            # Single-space output would split "4.7 GB" into wrong columns, so skip it.
+            continue
+        name = match.group(1)
+        model_id = match.group(2)
+        size = match.group(3).strip()
+        modified = match.group(4).strip()
 
         models.append(
             {

@@ -4,12 +4,15 @@ import sys
 from unittest import mock
 
 from ollama_client import (
+    OLLAMA_PROCESS_NAMES,
     api_generate,
     build_generation_stats,
     format_bytes,
+    is_safe_model_name,
     ollama_api_available,
     ollama_process_running,
     parse_ollama_list,
+    parse_progress_percent,
     run_command,
 )
 
@@ -130,3 +133,30 @@ def test_api_generate_returns_result_and_wall_time() -> None:
     assert result["response"] == "hello"
     assert result["eval_count"] == 2
     assert wall_time >= 0
+
+
+def test_is_safe_model_name_rejects_cmd_injection() -> None:
+    assert is_safe_model_name("qwen2.5:3b") is True
+    assert is_safe_model_name("SetneufPT/Qwopus3.5-9B_Q3_64k_8GB-GPU:latest") is True
+    assert is_safe_model_name('x" & calc.exe & ') is False
+    assert is_safe_model_name("a|b") is False
+    assert is_safe_model_name("") is False
+    assert is_safe_model_name(None) is False
+
+
+def test_parse_progress_percent_takes_last_value() -> None:
+    assert parse_progress_percent("completed 5/100 5% downloading 200MB 50%") == 50
+    assert parse_progress_percent("pulling manifest 100%") == 100
+    assert parse_progress_percent("no percent here") is None
+    assert parse_progress_percent("") is None
+
+
+def test_parse_ollama_list_skips_single_space_rows() -> None:
+    output = "NAME  ID  SIZE  MODIFIED\nqwen2.5:7b 845dbda0ea48 4.7 GB 2 days ago\n"
+
+    assert parse_ollama_list(output) == []
+
+
+def test_stop_and_sos_share_process_list() -> None:
+    assert "ollama.exe" in OLLAMA_PROCESS_NAMES
+    assert "llama-server.exe" in OLLAMA_PROCESS_NAMES

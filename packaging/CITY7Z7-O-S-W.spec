@@ -3,7 +3,7 @@
 block_cipher = None
 
 a = Analysis(
-    ["..\\OlamaStartWin_v1.5.0.py"],
+    ["..\\CITY7Z7-O-S-W.py"],
     pathex=[],
     binaries=[],
     datas=[],
@@ -26,7 +26,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name="OlamaStartWin_v1.5.0",
+    name="CITY7Z7-O-S-W",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
