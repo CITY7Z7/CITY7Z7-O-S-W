@@ -65,6 +65,7 @@ The program will open a window with panels: on the left are server controls and 
 - `ollama_client.py` - Ollama CLI/HTTP helpers and model parsing
 - `system_monitor.py` - system metric normalization and GPU typeperf parsing
 - `tests/` - automated pytest checks
+- `packaging/OlamaStartWin_v1.5.0.spec` - PyInstaller build spec
 - `OlamaStartWin_v1.5.0.png` - interface screenshot/icon
 
 ## Development
@@ -88,6 +89,13 @@ Enable pre-commit hooks:
 
 ```bash
 pre-commit install
+```
+
+Build standalone EXE (optional):
+
+```bash
+python -m pip install pyinstaller
+pyinstaller packaging/OlamaStartWin_v1.5.0.spec
 ```
 
 ## License
