@@ -23,7 +23,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = []
+py-modules = ["ollama_client"]
 
 [tool.ruff]
 target-version = "py310"
@@ -43,10 +43,11 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+pythonpath = ["."]
 
 [tool.mypy]
 python_version = "3.10"
-files = ["tests"]
+files = ["tests", "ollama_client.py"]
 ignore_missing_imports = true
 warn_unused_ignores = true
 show_error_codes = true

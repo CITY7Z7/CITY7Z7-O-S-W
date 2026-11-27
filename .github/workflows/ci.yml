@@ -31,8 +31,10 @@ jobs:
       - name: Mypy
         run: python -m mypy
 
-      - name: Compile main script
-        run: python -m py_compile OlamaStartWin_v1.5.0.py
+      - name: Compile scripts
+        run: |
+          python -m py_compile OlamaStartWin_v1.5.0.py
+          python -m py_compile ollama_client.py
 
       - name: Pytest
         run: python -m pytest

@@ -1,0 +1,168 @@
+import json
+import re
+import subprocess
+import time
+import urllib.error
+import urllib.request
+
+import psutil
+
+OLLAMA_HOST = "http://127.0.0.1:11434"
+
+DESCRIPTIONS = {
+    "qwen2.5-coder:0.5b": "An ultra-lightweight model for on-the-fly code completion",
+    "qwen2.5-coder:1.5b": "A fast coding assistant for low-end PCs and laptops",
+    "qwen2.5-coder:3b": "A balanced mini-model for code generation",
+    "qwen2.5-coder:7b": "An excellent AI programmer, smart error correction",
+    "qwen2.5-coder:14b": "A powerful model for complex architecture and refactoring",
+    "qwen2.5:3b": "A fast, universal chatbot for general tasks",
+    "qwen2.5:7b": "A popular base model, excellent in Russian",
+    "qwen3.5:4b": "An updated, lightweight model, improved Logic",
+    "qwen3:8b": "A mid-sized flagship general-purpose bot for text processing",
+    "gemma2:2b": "A lightweight and fast chatbot from Google",
+    "gemma2:9b-instruct-q4_K_M": "Advanced instruction following and deep analysis",
+    "gemma4:12b": "Google's multimodal model: logic, code, vision",
+    "dolphin-mistral:7b": "A versatile and creative chatbot",
+    "wizard-vicuna-uncensored:13b": "A classic large model",
+    "muse-glimmer:30b": "A heavy model for multi-step tasks",
+    "SetneufPT/Qwopus3.5-9B-Coder_Q3_64k_8GB-GPU:latest": "A coding model with context 64K",
+}
+
+
+def format_bytes(value):
+    try:
+        value = float(value)
+    except Exception:
+        return str(value)
+
+    units = ["B", "KB", "MB", "GB", "TB"]
+
+    for unit in units:
+        if value < 1024:
+            return f"{value:.1f} {unit}"
+        value /= 1024
+
+    return f"{value:.1f} PB"
+
+
+def run_command(args, timeout=None):
+    try:
+        result = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        return (result.returncode, result.stdout.strip(), result.stderr.strip())
+    except subprocess.TimeoutExpired:
+        return -1, "", "The operation has exceeded the waiting time..."
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def ollama_process_running():
+    """
+    Checks for the presence of the Ollama process.
+    """
+
+    try:
+        for proc in psutil.process_iter(["name"]):
+            name = proc.info.get("name")
+
+            if name and "ollama" in name.lower():
+                return True
+
+    except Exception:
+        pass
+
+    return False
+
+
+def ollama_api_available(host=OLLAMA_HOST):
+    """
+    Checks the real Ollama API.
+    """
+
+    try:
+        request = urllib.request.Request(f"{host}/api/tags", method="GET")
+
+        with urllib.request.urlopen(request, timeout=1.5) as response:
+            return response.status == 200
+
+    except Exception:
+        return False
+
+
+def api_generate(model, prompt, host=OLLAMA_HOST):
+    """
+    Starts generation via Ollama API.
+
+    stream=false allows you to obtain summary statistics:
+        eval_count
+        eval_duration
+        prompt_eval_count
+        total_duration
+    """
+
+    payload = {"model": model, "prompt": prompt, "stream": False}
+
+    data = json.dumps(payload).encode("utf-8")
+
+    request = urllib.request.Request(
+        f"{host}/api/generate",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    start_time = time.perf_counter()
+
+    with urllib.request.urlopen(request, timeout=600) as response:
+        result = json.loads(response.read().decode("utf-8"))
+
+    wall_time = time.perf_counter() - start_time
+
+    return result, wall_time
+
+
+def parse_ollama_list(output):
+    models = []
+    lines = output.splitlines()
+
+    if len(lines) <= 1:
+        return models
+
+    for line in lines[1:]:
+        line = line.strip()
+        if not line:
+            continue
+
+        match = re.match(r"^(\S+)\s+(\S+)\s+(.+?)\s{2,}(.+)$", line)
+        if match:
+            name = match.group(1)
+            model_id = match.group(2)
+            size = match.group(3).strip()
+            modified = match.group(4).strip()
+        else:
+            parts = line.split()
+            if not parts:
+                continue
+            name = parts[0]
+            model_id = parts[1] if len(parts) > 1 else ""
+            size = parts[2] if len(parts) > 2 else ""
+            modified = " ".join(parts[3:])
+
+        models.append(
+            {
+                "name": name,
+                "id": model_id,
+                "size": size,
+                "modified": modified,
+                "description": DESCRIPTIONS.get(name, "Local Ollama model"),
+            }
+        )
+
+    return models
