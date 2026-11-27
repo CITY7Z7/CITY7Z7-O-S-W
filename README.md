@@ -88,7 +88,7 @@ Build standalone EXE (optional):
 
 ```bash
 python -m pip install pyinstaller
-pyinstaller packaging/CITY7Z7-O-S-W.spec
+python -m PyInstaller packaging/CITY7Z7-O-S-W.spec
 ```
 
 ## License
