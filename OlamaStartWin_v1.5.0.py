@@ -102,7 +102,11 @@ class OllamaManagerApp(ctk.CTk):
     def build_interface(self):
         """Compact layout: controls left, models/graphs right, huge output at bottom."""
 
-        # TOP BAR
+        self._build_top_bar()
+        self._build_main_panels()
+        self._build_test_area()
+
+    def _build_top_bar(self):
         self.top_bar = ctk.CTkFrame(self, height=40, corner_radius=0)
         self.top_bar.pack(side="top", fill="x")
         self.top_bar.pack_propagate(False)
@@ -117,11 +121,14 @@ class OllamaManagerApp(ctk.CTk):
         )
         self.status_label.pack(side="right", padx=10)
 
-        # MAIN AREA
+    def _build_main_panels(self):
         self.main_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.main_frame.pack(fill="both", expand=True, padx=6, pady=6)
 
-        # LEFT: compact controls
+        self._build_left_panel()
+        self._build_right_panel()
+
+    def _build_left_panel(self):
         self.left_panel = ctk.CTkFrame(self.main_frame, width=175, corner_radius=7)
         self.left_panel.pack(side="left", fill="y", padx=(0, 6))
         self.left_panel.pack_propagate(False)
@@ -201,7 +208,7 @@ class OllamaManagerApp(ctk.CTk):
 
         self.loaded_model_label = ctk.CTkLabel(
             self.left_panel,
-            text="Uploaded model:\n—",
+            text="Uploaded model:\n-",
             justify="left",
             anchor="w",
             text_color="#d7d7d7",
@@ -229,11 +236,15 @@ class OllamaManagerApp(ctk.CTk):
         )
         self.download_progress_label.pack(fill="x", padx=8)
 
-        # RIGHT AREA
+    def _build_right_panel(self):
         self.right_panel = ctk.CTkFrame(self.main_frame, corner_radius=7)
         self.right_panel.pack(side="right", fill="both", expand=True)
 
-        # MODEL LIST — compact rows
+        self._build_models_list()
+        self._build_monitor_panel()
+        self._build_selected_model_panel()
+
+    def _build_models_list(self):
         model_header = ctk.CTkFrame(self.right_panel, fg_color="transparent", height=28)
         model_header.pack(fill="x", padx=7, pady=(5, 2))
         model_header.pack_propagate(False)
@@ -247,7 +258,7 @@ class OllamaManagerApp(ctk.CTk):
         self.models_frame = ctk.CTkScrollableFrame(self.right_panel, corner_radius=5)
         self.models_frame.pack(fill="both", expand=True, padx=6, pady=3)
 
-        # MONITOR — always on the right side (no graphs, only numbers and bars)
+    def _build_monitor_panel(self):
         self.monitor_frame = ctk.CTkFrame(self.right_panel, corner_radius=6)
         self.monitor_frame.pack(fill="x", padx=6, pady=(3, 4))
 
@@ -269,7 +280,6 @@ class OllamaManagerApp(ctk.CTk):
         monitor_content = ctk.CTkFrame(self.monitor_frame, fg_color="transparent")
         monitor_content.pack(fill="x", padx=5, pady=(1, 5))
 
-        # Three panels for CPU, RAM, GPU – now just titles and bars
         self.cpu_panel = ctk.CTkFrame(monitor_content, corner_radius=5)
         self.cpu_panel.pack(side="left", fill="both", expand=True, padx=(0, 2))
 
@@ -280,17 +290,17 @@ class OllamaManagerApp(ctk.CTk):
         self.gpu_panel.pack(side="left", fill="both", expand=True, padx=(2, 0))
 
         self.cpu_header = ctk.CTkLabel(
-            self.cpu_panel, text="CPU —", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
+            self.cpu_panel, text="CPU -", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
         )
         self.cpu_header.pack(fill="x", padx=6, pady=(4, 1))
 
         self.ram_header = ctk.CTkLabel(
-            self.ram_panel, text="RAM —", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
+            self.ram_panel, text="RAM -", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
         )
         self.ram_header.pack(fill="x", padx=6, pady=(4, 1))
 
         self.gpu_header = ctk.CTkLabel(
-            self.gpu_panel, text="GPU —", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
+            self.gpu_panel, text="GPU -", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
         )
         self.gpu_header.pack(fill="x", padx=6, pady=(4, 1))
 
@@ -306,9 +316,7 @@ class OllamaManagerApp(ctk.CTk):
         self.gpu_bar.pack(fill="x", padx=6, pady=(0, 2))
         self.gpu_bar.set(0)
 
-        # Canvas graphics removed -------------------------------------------------------------------------
-
-        # Selected model / actions
+    def _build_selected_model_panel(self):
         self.selected_frame = ctk.CTkFrame(self.right_panel, corner_radius=5)
         self.selected_frame.pack(fill="x", padx=6, pady=(0, 5))
 
@@ -371,7 +379,7 @@ class OllamaManagerApp(ctk.CTk):
         )
         self.btn_cmd.pack(side="right", padx=2, pady=3)
 
-        # BOTTOM TEST AREA — response dominates the available height.
+    def _build_test_area(self):
         self.test_frame = ctk.CTkFrame(self, corner_radius=6)
         self.test_frame.pack(side="bottom", fill="both", expand=False, padx=6, pady=(0, 6))
         self.test_frame.configure(height=285)
@@ -420,7 +428,7 @@ class OllamaManagerApp(ctk.CTk):
 
         self.test_stats = ctk.CTkLabel(
             test_toolbar,
-            text="Time — | Speed ​​— | Tokens —",
+            text="Time - | Speed - | Tokens -",
             text_color="gray",
             font=ctk.CTkFont(size=9),
         )
