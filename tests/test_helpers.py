@@ -1,8 +1,16 @@
 from __future__ import annotations
 
 import sys
+from unittest import mock
 
-from ollama_client import build_generation_stats, format_bytes, parse_ollama_list, run_command
+from ollama_client import (
+    build_generation_stats,
+    format_bytes,
+    ollama_api_available,
+    ollama_process_running,
+    parse_ollama_list,
+    run_command,
+)
 
 
 def test_format_bytes_formats_units() -> None:
@@ -78,3 +86,29 @@ def test_run_command_reports_timeout() -> None:
     assert code == -1
     assert stdout == ""
     assert "exceeded" in stderr.lower()
+
+
+def test_ollama_process_running_detects_ollama() -> None:
+    proc = mock.Mock()
+    proc.info = {"name": "ollama.exe"}
+    with mock.patch("ollama_client.psutil.process_iter", return_value=[proc]):
+        assert ollama_process_running() is True
+
+
+def test_ollama_process_running_returns_false_on_error() -> None:
+    with mock.patch("ollama_client.psutil.process_iter", side_effect=RuntimeError("boom")):
+        assert ollama_process_running() is False
+
+
+def test_ollama_api_available_returns_true_on_200() -> None:
+    response = mock.MagicMock()
+    response.status = 200
+    response.__enter__.return_value = response
+    response.__exit__.return_value = False
+    with mock.patch("ollama_client.urllib.request.urlopen", return_value=response):
+        assert ollama_api_available("http://127.0.0.1:11434") is True
+
+
+def test_ollama_api_available_returns_false_on_error() -> None:
+    with mock.patch("ollama_client.urllib.request.urlopen", side_effect=RuntimeError("offline")):
+        assert ollama_api_available("http://127.0.0.1:11434") is False
