@@ -4,6 +4,7 @@ import sys
 from unittest import mock
 
 from ollama_client import (
+    api_generate,
     build_generation_stats,
     format_bytes,
     ollama_api_available,
@@ -112,3 +113,20 @@ def test_ollama_api_available_returns_true_on_200() -> None:
 def test_ollama_api_available_returns_false_on_error() -> None:
     with mock.patch("ollama_client.urllib.request.urlopen", side_effect=RuntimeError("offline")):
         assert ollama_api_available("http://127.0.0.1:11434") is False
+
+
+def test_api_generate_returns_result_and_wall_time() -> None:
+    response = mock.MagicMock()
+    response.read.return_value = (
+        b'{"response":"hello","eval_count":2,"eval_duration":1000000000,'
+        b'"prompt_eval_count":1,"total_duration":1500000000}'
+    )
+    response.__enter__.return_value = response
+    response.__exit__.return_value = False
+
+    with mock.patch("ollama_client.urllib.request.urlopen", return_value=response):
+        result, wall_time = api_generate("qwen2.5:3b", "hi", host="http://127.0.0.1:11434")
+
+    assert result["response"] == "hello"
+    assert result["eval_count"] == 2
+    assert wall_time >= 0
