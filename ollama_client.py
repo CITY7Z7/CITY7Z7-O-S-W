@@ -128,6 +128,27 @@ def api_generate(model, prompt, host=OLLAMA_HOST):
     return result, wall_time
 
 
+def build_generation_stats(result, wall_time):
+    response = result.get("response", "")
+    eval_count = result.get("eval_count", 0)
+    eval_duration = result.get("eval_duration", 0)
+    prompt_eval_count = result.get("prompt_eval_count", 0)
+    total_duration = result.get("total_duration", 0)
+
+    eval_seconds = eval_duration / 1_000_000_000 if eval_duration else 0
+    tokens_per_second = eval_count / eval_seconds if eval_seconds > 0 and eval_count else 0
+
+    return {
+        "response": response,
+        "eval_count": eval_count,
+        "prompt_eval_count": prompt_eval_count,
+        "wall_time": wall_time,
+        "eval_seconds": eval_seconds,
+        "tokens_per_second": tokens_per_second,
+        "total_duration": total_duration,
+    }
+
+
 def parse_ollama_list(output):
     models = []
     lines = output.splitlines()

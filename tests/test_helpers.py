@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ollama_client import format_bytes, parse_ollama_list
+from ollama_client import build_generation_stats, format_bytes, parse_ollama_list
 
 
 def test_format_bytes_formats_units() -> None:
@@ -29,3 +29,32 @@ gemma2:2b                  8ccf136fdd52    1.6 GB    3 weeks ago
 
 def test_parse_ollama_list_returns_empty_for_header_only() -> None:
     assert parse_ollama_list("NAME ID SIZE MODIFIED\n") == []
+
+
+def test_build_generation_stats_calculates_tokens_per_second() -> None:
+    stats = build_generation_stats(
+        {
+            "response": "ok",
+            "eval_count": 50,
+            "eval_duration": 2_000_000_000,
+            "prompt_eval_count": 10,
+            "total_duration": 3_000_000_000,
+        },
+        wall_time=2.5,
+    )
+
+    assert stats["response"] == "ok"
+    assert stats["eval_count"] == 50
+    assert stats["prompt_eval_count"] == 10
+    assert stats["wall_time"] == 2.5
+    assert stats["eval_seconds"] == 2.0
+    assert stats["tokens_per_second"] == 25.0
+    assert stats["total_duration"] == 3_000_000_000
+
+
+def test_build_generation_stats_handles_missing_duration() -> None:
+    stats = build_generation_stats({"response": "ok"}, wall_time=1.0)
+
+    assert stats["eval_count"] == 0
+    assert stats["eval_seconds"] == 0
+    assert stats["tokens_per_second"] == 0

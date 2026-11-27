@@ -14,6 +14,7 @@ import psutil
 
 from ollama_client import (
     api_generate,
+    build_generation_stats,
     format_bytes,
     ollama_api_available,
     ollama_process_running,
@@ -1111,39 +1112,8 @@ class OllamaManagerApp(ctk.CTk):
         try:
             result, wall_time = api_generate(model, prompt)
 
-            response = result.get("response", "")
-
-            eval_count = result.get("eval_count", 0)
-
-            eval_duration = result.get("eval_duration", 0)
-
-            prompt_eval_count = result.get("prompt_eval_count", 0)
-
-            total_duration = result.get("total_duration", 0)
-
-            # nanoseconds -> seconds
-            eval_seconds = eval_duration / 1_000_000_000 if eval_duration else 0
-
-            if eval_seconds > 0 and eval_count:
-                tokens_per_second = eval_count / eval_seconds
-
-            else:
-                tokens_per_second = 0
-
-            self.worker_queue.put(
-                (
-                    "test_result",
-                    {
-                        "response": response,
-                        "eval_count": eval_count,
-                        "prompt_eval_count": prompt_eval_count,
-                        "wall_time": wall_time,
-                        "eval_seconds": eval_seconds,
-                        "tokens_per_second": tokens_per_second,
-                        "total_duration": total_duration,
-                    },
-                )
-            )
+            stats = build_generation_stats(result, wall_time)
+            self.worker_queue.put(("test_result", stats))
 
         except urllib.error.HTTPError as e:
             try:
