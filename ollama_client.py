@@ -13,6 +13,18 @@ import psutil
 
 logger = logging.getLogger(__name__)
 
+__all__ = [
+    "DESCRIPTIONS",
+    "OLLAMA_HOST",
+    "api_generate",
+    "build_generation_stats",
+    "format_bytes",
+    "ollama_api_available",
+    "ollama_process_running",
+    "parse_ollama_list",
+    "run_command",
+]
+
 OLLAMA_HOST = "http://127.0.0.1:11434"
 
 DESCRIPTIONS: dict[str, str] = {
