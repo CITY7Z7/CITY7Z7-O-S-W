@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import subprocess
 import time
@@ -6,6 +7,8 @@ import urllib.error
 import urllib.request
 
 import psutil
+
+logger = logging.getLogger(__name__)
 
 OLLAMA_HOST = "http://127.0.0.1:11434"
 
@@ -76,7 +79,7 @@ def ollama_process_running():
                 return True
 
     except Exception:
-        pass
+        logger.debug("Failed to check Ollama process state", exc_info=True)
 
     return False
 
@@ -93,6 +96,7 @@ def ollama_api_available(host=OLLAMA_HOST):
             return response.status == 200
 
     except Exception:
+        logger.debug("Failed to check Ollama API availability", exc_info=True)
         return False
 
 

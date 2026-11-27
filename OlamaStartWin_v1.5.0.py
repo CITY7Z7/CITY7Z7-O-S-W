@@ -1,3 +1,4 @@
+import logging
 import os
 import queue
 import re
@@ -22,6 +23,8 @@ from ollama_client import (
     run_command,
 )
 from system_monitor import parse_typeperf_gpu_output
+
+logger = logging.getLogger(__name__)
 
 # ============================================================
 # CONFIGURATION
@@ -506,7 +509,7 @@ class OllamaManagerApp(ctk.CTk):
                         proc.terminate()
                         stopped = True
                     except Exception:
-                        pass
+                        logger.debug("Failed to terminate ollama process", exc_info=True)
 
             time.sleep(1)
 
@@ -518,7 +521,7 @@ class OllamaManagerApp(ctk.CTk):
                     try:
                         proc.kill()
                     except Exception:
-                        pass
+                        logger.debug("Failed to kill ollama process", exc_info=True)
 
             if stopped:
                 self.worker_queue.put(("message", "Ollama stopped."))
@@ -993,6 +996,7 @@ class OllamaManagerApp(ctk.CTk):
             return parse_typeperf_gpu_output(result.stdout)
 
         except Exception:
+            logger.debug("Failed to read GPU load via typeperf", exc_info=True)
             return None
 
     def system_monitor_loop(self):
@@ -1009,7 +1013,7 @@ class OllamaManagerApp(ctk.CTk):
                     0, lambda: self.update_system_monitor(cpu_load, ram.used, ram.total, gpu_load)
                 )
             except Exception:
-                pass
+                logger.debug("System monitor update failed", exc_info=True)
 
         threading.Thread(target=worker, daemon=True, name="SystemMonitorWorker").start()
 
@@ -1083,6 +1087,7 @@ class OllamaManagerApp(ctk.CTk):
                 error_body = e.read().decode("utf-8", errors="replace")
 
             except Exception:
+                logger.debug("Failed to read Ollama API error body", exc_info=True)
                 error_body = str(e)
 
             self.worker_queue.put(("error", f"Ollama API:\n{error_body}"))
@@ -1327,6 +1332,9 @@ class OllamaManagerApp(ctk.CTk):
 # ============================================================
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     app = OllamaManagerApp()
-
     app.mainloop()
