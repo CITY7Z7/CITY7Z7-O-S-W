@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-13 — "Machine room" interface redesign, phase 1
+## 1.6.0 — 2026-12-13 — "Machine room" interface redesign, phase 1
 
 Timeline:
 
