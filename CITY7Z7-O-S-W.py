@@ -36,6 +36,49 @@ logger = logging.getLogger(__name__)
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
+# ============================================================
+# UI TOKENS — "machine room" palette (single-file design constants)
+# ============================================================
+# BG is the window background behind every panel.
+# PANEL is the raised surface for cards and button rows.
+# INSET is the sunken surface for fields, meters and the status pill.
+# BORDER draws panel and field outlines so layers stay separated.
+# TEXT is the primary foreground; TEXT2 is secondary, quieter text.
+# ACCENT is reserved for the one live action (START / TEST) and progress.
+# LIVE marks a healthy running state; DANGER marks destructive actions.
+# The extra tokens below are derived shades of the core palette, kept
+# here so no builder hard-codes a one-off hex colour.
+BG = "#191D21"
+PANEL = "#22282E"
+INSET = "#14181C"
+BORDER = "#343D45"
+TEXT = "#E8ECEF"
+TEXT2 = "#9AA7B2"
+ACCENT = "#E8A33D"
+LIVE = "#4CC38A"
+DANGER = "#E5534B"
+# Derived shades: hover states, dark ink on ACCENT, neutral buttons,
+# and the faint danger wash behind destructive hover states.
+ACCENT_HOVER = "#F0B355"
+ACCENT_INK = "#201503"
+BTN = "#2D353E"
+BTN_HOVER = "#39434E"
+DANGER_BG = "#2A2022"
+
+
+def font(size=11, weight=None, mono=False):
+    """Build a CTkFont from the two project families.
+
+    The UI face is Segoe UI for labels and buttons. Consolas (mono) is
+    used wherever columns must align: model names, sizes, meter digits
+    and generation statistics.
+    """
+    family = "Consolas" if mono else "Segoe UI"
+    if weight:
+        return ctk.CTkFont(family=family, size=size, weight=weight)
+    return ctk.CTkFont(family=family, size=size)
+
+
 # Prefer Ollama from PATH; fall back to the standard per-user installation path.
 OLLAMA_PATH = shutil.which("ollama") or str(
     Path.home() / r"AppData\Local\Programs\Ollama\ollama.exe"
@@ -65,8 +108,9 @@ class OllamaManagerApp(ctk.CTk):
         super().__init__()
 
         self.title("CITY7Z7-O-S-W")
-        self.geometry("900x840")
-        self.minsize(900, 620)
+        self.geometry("1080x820")
+        self.minsize(960, 640)
+        self.configure(fg_color=BG)
 
         self.current_selected_model = None
         self.loaded_model_names = []
@@ -107,83 +151,151 @@ class OllamaManagerApp(ctk.CTk):
         self._build_test_area()
 
     def _build_top_bar(self):
-        self.top_bar = ctk.CTkFrame(self, height=40, corner_radius=0)
+        # 56px bar on the PANEL surface with a single 1px BORDER line
+        # underneath, so the top zone reads as one header strip.
+        self.top_bar = ctk.CTkFrame(self, height=56, corner_radius=0, fg_color=PANEL)
         self.top_bar.pack(side="top", fill="x")
         self.top_bar.pack_propagate(False)
 
+        ctk.CTkFrame(self, height=1, fg_color=BORDER, corner_radius=0).pack(side="top", fill="x")
+
         self.logo_label = ctk.CTkLabel(
-            self.top_bar, text="CITY7Z7-O-S-W", font=ctk.CTkFont(size=14, weight="bold")
+            self.top_bar,
+            text="CITY7Z7-O-S-W",
+            font=font(15, weight="bold"),
+            text_color=TEXT,
         )
-        self.logo_label.pack(side="left", padx=10)
+        self.logo_label.pack(side="left", padx=16)
+
+        # Status pill: sunken INSET frame holding a LIVE dot + text label.
+        # update_status() recolours both dot and text (and swaps the
+        # glyph), so the state is never conveyed by colour alone.
+        self.status_pill = ctk.CTkFrame(
+            self.top_bar,
+            corner_radius=14,
+            fg_color=INSET,
+            border_width=1,
+            border_color=BORDER,
+        )
+        self.status_pill.pack(side="right", padx=16)
+
+        self.status_dot = ctk.CTkLabel(
+            self.status_pill,
+            text="○",
+            font=font(12, weight="bold"),
+            text_color=TEXT2,
+        )
+        self.status_dot.pack(side="left", padx=(12, 4), pady=8)
 
         self.status_label = ctk.CTkLabel(
-            self.top_bar, text="CHECKING...", font=ctk.CTkFont(size=11, weight="bold")
+            self.status_pill,
+            text="CHECKING...",
+            font=font(11, weight="bold"),
+            text_color=TEXT2,
         )
-        self.status_label.pack(side="right", padx=10)
+        self.status_label.pack(side="left", padx=(0, 12), pady=8)
 
     def _build_main_panels(self):
         self.main_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.main_frame.pack(fill="both", expand=True, padx=6, pady=6)
+        self.main_frame.pack(fill="both", expand=True, padx=12, pady=12)
 
         self._build_left_panel()
         self._build_right_panel()
 
     def _build_left_panel(self):
-        self.left_panel = ctk.CTkFrame(self.main_frame, width=175, corner_radius=7)
-        self.left_panel.pack(side="left", fill="y", padx=(0, 6))
+        # Fixed 228px rail; every button is a full-width 8px-radius row.
+        self.left_panel = ctk.CTkFrame(
+            self.main_frame,
+            width=228,
+            corner_radius=10,
+            fg_color=PANEL,
+            border_width=1,
+            border_color=BORDER,
+        )
+        self.left_panel.pack(side="left", fill="y", padx=(0, 12))
         self.left_panel.pack_propagate(False)
 
-        ctk.CTkLabel(self.left_panel, text="SERVER", font=ctk.CTkFont(size=11, weight="bold")).pack(
-            anchor="w", padx=8, pady=(8, 4)
-        )
+        ctk.CTkLabel(
+            self.left_panel,
+            text="SERVER",
+            font=font(11, weight="bold"),
+            text_color=TEXT2,
+        ).pack(anchor="w", padx=12, pady=(12, 8))
 
-        button_common = {"height": 26, "corner_radius": 5, "font": ctk.CTkFont(size=11)}
+        # Neutral button style; START/STOP/SOS override fg/border below.
+        button_common = {
+            "height": 36,
+            "corner_radius": 8,
+            "font": font(12),
+            "fg_color": BTN,
+            "hover_color": BTN_HOVER,
+            "text_color": TEXT,
+        }
 
+        # START is the only solid ACCENT button, with dark ink on top.
         self.btn_start = ctk.CTkButton(
             self.left_panel,
             text="START",
             command=self.confirm_start_server,
-            fg_color="#2ecc71",
-            hover_color="#27ae60",
-            **button_common,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+            text_color=ACCENT_INK,
+            font=font(12, weight="bold"),
+            height=38,
+            corner_radius=8,
         )
-        self.btn_start.pack(fill="x", padx=7, pady=2)
+        self.btn_start.pack(fill="x", padx=12, pady=4)
+
+        # STOP and SOS are outline-only DANGER buttons: transparent
+        # fill, red text and red border, so they warn without shouting.
+        danger_outline = {
+            "fg_color": "transparent",
+            "hover_color": DANGER_BG,
+            "text_color": DANGER,
+            "border_width": 1,
+            "border_color": DANGER,
+        }
+
+        # Merge into one dict: passing both as separate ** unpacks
+        # would duplicate fg_color/hover_color/text_color keys.
+        danger_common = {**button_common, **danger_outline}
 
         self.btn_stop = ctk.CTkButton(
             self.left_panel,
             text="STOP",
             command=self.confirm_stop_server,
-            fg_color="#e74c3c",
-            hover_color="#c0392b",
-            **button_common,
+            **danger_common,
         )
-        self.btn_stop.pack(fill="x", padx=7, pady=2)
+        self.btn_stop.pack(fill="x", padx=12, pady=4)
 
         self.btn_force_stop = ctk.CTkButton(
             self.left_panel,
             text="SOS",
             command=self.force_stop_ollama,
-            fg_color="#8e44ad",
-            hover_color="#71368a",
-            **button_common,
+            **danger_common,
         )
-        self.btn_force_stop.pack(fill="x", padx=7, pady=2)
+        self.btn_force_stop.pack(fill="x", padx=12, pady=4)
 
         self.btn_restart = ctk.CTkButton(
             self.left_panel, text="Restart", command=self.confirm_restart_server, **button_common
         )
-        self.btn_restart.pack(fill="x", padx=7, pady=2)
+        self.btn_restart.pack(fill="x", padx=12, pady=4)
 
-        ctk.CTkFrame(self.left_panel, height=1, fg_color="gray30").pack(fill="x", padx=8, pady=6)
-
-        ctk.CTkLabel(self.left_panel, text="OLLAMA", font=ctk.CTkFont(size=11, weight="bold")).pack(
-            anchor="w", padx=8, pady=(0, 4)
+        ctk.CTkFrame(self.left_panel, height=1, fg_color=BORDER, corner_radius=0).pack(
+            fill="x", padx=12, pady=12
         )
+
+        ctk.CTkLabel(
+            self.left_panel,
+            text="OLLAMA",
+            font=font(11, weight="bold"),
+            text_color=TEXT2,
+        ).pack(anchor="w", padx=12, pady=(0, 8))
 
         self.btn_ps = ctk.CTkButton(
             self.left_panel, text="ollama ps", command=self.confirm_show_ps, **button_common
         )
-        self.btn_ps.pack(fill="x", padx=7, pady=2)
+        self.btn_ps.pack(fill="x", padx=12, pady=4)
 
         self.btn_all_models = ctk.CTkButton(
             self.left_panel,
@@ -191,7 +303,7 @@ class OllamaManagerApp(ctk.CTk):
             command=self.confirm_show_all_models,
             **button_common,
         )
-        self.btn_all_models.pack(fill="x", padx=7, pady=2)
+        self.btn_all_models.pack(fill="x", padx=12, pady=4)
 
         self.btn_download = ctk.CTkButton(
             self.left_panel,
@@ -199,45 +311,60 @@ class OllamaManagerApp(ctk.CTk):
             command=self.confirm_download_model,
             **button_common,
         )
-        self.btn_download.pack(fill="x", padx=7, pady=2)
+        self.btn_download.pack(fill="x", padx=12, pady=4)
 
         self.btn_refresh = ctk.CTkButton(
             self.left_panel, text="Refresh the list", command=self.confirm_refresh, **button_common
         )
-        self.btn_refresh.pack(fill="x", padx=7, pady=2)
+        self.btn_refresh.pack(fill="x", padx=12, pady=4)
 
+        # Loaded-model names are data, so they use the mono face.
         self.loaded_model_label = ctk.CTkLabel(
             self.left_panel,
             text="Uploaded model:\n-",
             justify="left",
             anchor="w",
-            text_color="#d7d7d7",
-            font=ctk.CTkFont(size=10, weight="bold"),
-            wraplength=155,
+            text_color=TEXT,
+            font=font(11, weight="bold", mono=True),
+            wraplength=204,
         )
-        self.loaded_model_label.pack(fill="x", padx=8, pady=(10, 4))
+        self.loaded_model_label.pack(fill="x", padx=12, pady=(12, 4))
 
         self.server_info = ctk.CTkLabel(
             self.left_panel,
             text="API: checking...\nProcess: Checking...",
             justify="left",
             anchor="w",
-            text_color="gray",
-            font=ctk.CTkFont(size=9),
+            text_color=TEXT2,
+            font=font(11),
         )
-        self.server_info.pack(fill="x", padx=8, pady=(2, 6))
+        self.server_info.pack(fill="x", padx=12, pady=(4, 8))
 
-        self.download_progress = ctk.CTkProgressBar(self.left_panel, height=6, mode="determinate")
-        self.download_progress.pack(fill="x", padx=8, pady=(2, 3))
+        # Download progress: ACCENT fill on the sunken INSET track.
+        self.download_progress = ctk.CTkProgressBar(
+            self.left_panel,
+            height=6,
+            mode="determinate",
+            fg_color=INSET,
+            progress_color=ACCENT,
+            corner_radius=8,
+        )
+        self.download_progress.pack(fill="x", padx=12, pady=(4, 4))
         self.download_progress.set(0)
 
         self.download_progress_label = ctk.CTkLabel(
-            self.left_panel, text="Ready", text_color="gray", anchor="w", font=ctk.CTkFont(size=9)
+            self.left_panel, text="Ready", text_color=TEXT2, anchor="w", font=font(11)
         )
-        self.download_progress_label.pack(fill="x", padx=8)
+        self.download_progress_label.pack(fill="x", padx=12, pady=(0, 12))
 
     def _build_right_panel(self):
-        self.right_panel = ctk.CTkFrame(self.main_frame, corner_radius=7)
+        self.right_panel = ctk.CTkFrame(
+            self.main_frame,
+            corner_radius=10,
+            fg_color=PANEL,
+            border_width=1,
+            border_color=BORDER,
+        )
         self.right_panel.pack(side="right", fill="both", expand=True)
 
         self._build_models_list()
@@ -246,201 +373,309 @@ class OllamaManagerApp(ctk.CTk):
 
     def _build_models_list(self):
         model_header = ctk.CTkFrame(self.right_panel, fg_color="transparent", height=28)
-        model_header.pack(fill="x", padx=7, pady=(5, 2))
+        model_header.pack(fill="x", padx=12, pady=(8, 4))
         model_header.pack_propagate(False)
 
         ctk.CTkLabel(
             model_header,
             text="INSTALLED MODELS (Choose a model and test it)",
-            font=ctk.CTkFont(size=11, weight="bold"),
+            font=font(11, weight="bold"),
+            text_color=TEXT,
         ).pack(side="left")
 
-        self.models_frame = ctk.CTkScrollableFrame(self.right_panel, corner_radius=5)
-        self.models_frame.pack(fill="both", expand=True, padx=6, pady=3)
+        # Sunken INSET list surface inside the PANEL card.
+        self.models_frame = ctk.CTkScrollableFrame(
+            self.right_panel,
+            corner_radius=8,
+            fg_color=INSET,
+            border_width=1,
+            border_color=BORDER,
+        )
+        self.models_frame.pack(fill="both", expand=True, padx=12, pady=4)
 
     def _build_monitor_panel(self):
-        self.monitor_frame = ctk.CTkFrame(self.right_panel, corner_radius=6)
-        self.monitor_frame.pack(fill="x", padx=6, pady=(3, 4))
-
-        monitor_title = ctk.CTkFrame(self.monitor_frame, fg_color="transparent", height=20)
-        monitor_title.pack(fill="x", padx=7, pady=(3, 0))
-        monitor_title.pack_propagate(False)
-
-        ctk.CTkLabel(monitor_title, text="SYSTEM", font=ctk.CTkFont(size=10, weight="bold")).pack(
-            side="left"
+        self.monitor_frame = ctk.CTkFrame(
+            self.right_panel,
+            corner_radius=10,
+            fg_color=PANEL,
+            border_width=1,
+            border_color=BORDER,
         )
+        self.monitor_frame.pack(fill="x", padx=12, pady=12)
+
+        monitor_title = ctk.CTkFrame(self.monitor_frame, fg_color="transparent", height=24)
+        monitor_title.pack(fill="x", padx=12, pady=(8, 4))
+        monitor_title.pack_propagate(False)
 
         ctk.CTkLabel(
             monitor_title,
-            text="--- LIVE UPD---",
-            text_color="#2ecc71",
-            font=ctk.CTkFont(size=10, weight="bold"),
+            text="SYSTEM",
+            font=font(11, weight="bold"),
+            text_color=TEXT2,
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            monitor_title,
+            text="● LIVE UPD",
+            text_color=LIVE,
+            font=font(11, weight="bold"),
         ).pack(side="right")
 
         monitor_content = ctk.CTkFrame(self.monitor_frame, fg_color="transparent")
-        monitor_content.pack(fill="x", padx=5, pady=(1, 5))
+        monitor_content.pack(fill="x", padx=12, pady=(0, 12))
 
-        self.cpu_panel = ctk.CTkFrame(monitor_content, corner_radius=5)
-        self.cpu_panel.pack(side="left", fill="both", expand=True, padx=(0, 2))
+        # Each meter is a sunken INSET card: small TEXT2 header, a large
+        # mono value (see *_value labels) and an ACCENT bar. The big
+        # value labels are written by update_system_monitor() together
+        # with the header strings built here, so both stay in sync.
+        meter_style = {
+            "corner_radius": 8,
+            "fg_color": INSET,
+            "border_width": 1,
+            "border_color": BORDER,
+        }
 
-        self.ram_panel = ctk.CTkFrame(monitor_content, corner_radius=5)
-        self.ram_panel.pack(side="left", fill="both", expand=True, padx=2)
+        self.cpu_panel = ctk.CTkFrame(monitor_content, **meter_style)
+        self.cpu_panel.pack(side="left", fill="both", expand=True, padx=(0, 8))
 
-        self.gpu_panel = ctk.CTkFrame(monitor_content, corner_radius=5)
-        self.gpu_panel.pack(side="left", fill="both", expand=True, padx=(2, 0))
+        self.ram_panel = ctk.CTkFrame(monitor_content, **meter_style)
+        self.ram_panel.pack(side="left", fill="both", expand=True, padx=4)
+
+        self.gpu_panel = ctk.CTkFrame(monitor_content, **meter_style)
+        self.gpu_panel.pack(side="left", fill="both", expand=True, padx=(8, 0))
 
         self.cpu_header = ctk.CTkLabel(
-            self.cpu_panel, text="CPU -", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
+            self.cpu_panel, text="CPU", anchor="w", font=font(11, weight="bold"), text_color=TEXT2
         )
-        self.cpu_header.pack(fill="x", padx=6, pady=(4, 1))
+        self.cpu_header.pack(fill="x", padx=12, pady=(8, 4))
+
+        self.cpu_value = ctk.CTkLabel(
+            self.cpu_panel,
+            text="—",
+            anchor="w",
+            font=font(18, weight="bold", mono=True),
+            text_color=TEXT,
+        )
+        self.cpu_value.pack(fill="x", padx=12, pady=(0, 4))
 
         self.ram_header = ctk.CTkLabel(
-            self.ram_panel, text="RAM -", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
+            self.ram_panel, text="RAM", anchor="w", font=font(11, weight="bold"), text_color=TEXT2
         )
-        self.ram_header.pack(fill="x", padx=6, pady=(4, 1))
+        self.ram_header.pack(fill="x", padx=12, pady=(8, 4))
+
+        self.ram_value = ctk.CTkLabel(
+            self.ram_panel,
+            text="—",
+            anchor="w",
+            font=font(18, weight="bold", mono=True),
+            text_color=TEXT,
+        )
+        self.ram_value.pack(fill="x", padx=12, pady=(0, 4))
 
         self.gpu_header = ctk.CTkLabel(
-            self.gpu_panel, text="GPU -", anchor="w", font=ctk.CTkFont(size=9, weight="bold")
+            self.gpu_panel, text="GPU", anchor="w", font=font(11, weight="bold"), text_color=TEXT2
         )
-        self.gpu_header.pack(fill="x", padx=6, pady=(4, 1))
+        self.gpu_header.pack(fill="x", padx=12, pady=(8, 4))
 
-        self.cpu_bar = ctk.CTkProgressBar(self.cpu_panel, height=5)
-        self.cpu_bar.pack(fill="x", padx=6, pady=(0, 2))
+        self.gpu_value = ctk.CTkLabel(
+            self.gpu_panel,
+            text="—",
+            anchor="w",
+            font=font(18, weight="bold", mono=True),
+            text_color=TEXT,
+        )
+        self.gpu_value.pack(fill="x", padx=12, pady=(0, 4))
+
+        # ACCENT fill on a BG track, so the bar reads against INSET.
+        bar_style = {"height": 6, "fg_color": BG, "progress_color": ACCENT, "corner_radius": 8}
+
+        self.cpu_bar = ctk.CTkProgressBar(self.cpu_panel, **bar_style)
+        self.cpu_bar.pack(fill="x", padx=12, pady=(0, 12))
         self.cpu_bar.set(0)
 
-        self.ram_bar = ctk.CTkProgressBar(self.ram_panel, height=5)
-        self.ram_bar.pack(fill="x", padx=6, pady=(0, 2))
+        self.ram_bar = ctk.CTkProgressBar(self.ram_panel, **bar_style)
+        self.ram_bar.pack(fill="x", padx=12, pady=(0, 12))
         self.ram_bar.set(0)
 
-        self.gpu_bar = ctk.CTkProgressBar(self.gpu_panel, height=5)
-        self.gpu_bar.pack(fill="x", padx=6, pady=(0, 2))
+        self.gpu_bar = ctk.CTkProgressBar(self.gpu_panel, **bar_style)
+        self.gpu_bar.pack(fill="x", padx=12, pady=(0, 12))
         self.gpu_bar.set(0)
 
     def _build_selected_model_panel(self):
-        self.selected_frame = ctk.CTkFrame(self.right_panel, corner_radius=5)
-        self.selected_frame.pack(fill="x", padx=6, pady=(0, 5))
+        self.selected_frame = ctk.CTkFrame(
+            self.right_panel,
+            corner_radius=10,
+            fg_color=PANEL,
+            border_width=1,
+            border_color=BORDER,
+        )
+        self.selected_frame.pack(fill="x", padx=12, pady=(0, 12))
 
         self.selected_label = ctk.CTkLabel(
             self.selected_frame,
             text="Model not selected",
             anchor="w",
-            font=ctk.CTkFont(size=10, weight="bold"),
+            font=font(12, weight="bold"),
+            text_color=TEXT,
         )
-        self.selected_label.pack(side="left", padx=7, pady=5)
+        self.selected_label.pack(side="left", padx=12, pady=8)
 
         small_btn = {
-            "height": 25,
-            "corner_radius": 5,
-            "font": ctk.CTkFont(size=10),
-            "text_color": "black",
+            "height": 32,
+            "corner_radius": 8,
+            "font": font(11, weight="bold"),
+            "fg_color": BTN,
+            "hover_color": BTN_HOVER,
+            "text_color": TEXT,
         }
+
+        # Buttons are packed to the right, so they are created in
+        # reverse visual order: Delete (far right, extra gap before
+        # it), then Info, Unload and CMD, reading CMD > Unload >
+        # Info > Delete from left to right.
+        self.btn_delete = ctk.CTkButton(
+            self.selected_frame,
+            text="Delete from disk",
+            width=130,
+            # Outline DANGER with white (TEXT) label, by design.
+            fg_color="transparent",
+            hover_color=DANGER_BG,
+            text_color=TEXT,
+            border_width=1,
+            border_color=DANGER,
+            command=self.confirm_delete_model,
+            state="disabled",
+            height=32,
+            corner_radius=8,
+            font=font(11, weight="bold"),
+        )
+        self.btn_delete.pack(side="right", padx=(16, 12), pady=8)
 
         self.btn_info = ctk.CTkButton(
             self.selected_frame,
             text="Info",
-            width=55,
+            width=64,
             command=self.confirm_model_info,
             state="disabled",
             **small_btn,
         )
-        self.btn_info.pack(side="right", padx=2, pady=3)
-
-        self.btn_delete = ctk.CTkButton(
-            self.selected_frame,
-            text="Delete from disk",
-            width=60,
-            fg_color="#c0392b",
-            hover_color="#922b21",
-            command=self.confirm_delete_model,
-            state="disabled",
-            **small_btn,
-        )
-        self.btn_delete.pack(side="right", padx=2, pady=3)
+        self.btn_info.pack(side="right", padx=4, pady=8)
 
         self.btn_unload = ctk.CTkButton(
             self.selected_frame,
             text="Unload from memory",
-            width=70,
-            fg_color="#00AAA7",
-            hover_color="#00C4C1",
+            width=160,
             command=self.confirm_unload_model,
             state="disabled",
             **small_btn,
         )
-        self.btn_unload.pack(side="right", padx=2, pady=3)
+        self.btn_unload.pack(side="right", padx=4, pady=8)
 
         self.btn_cmd = ctk.CTkButton(
             self.selected_frame,
             text="CMD",
-            width=48,
+            width=56,
             command=self.confirm_run_cmd,
             state="disabled",
             **small_btn,
         )
-        self.btn_cmd.pack(side="right", padx=2, pady=3)
+        self.btn_cmd.pack(side="right", padx=4, pady=8)
 
     def _build_test_area(self):
-        self.test_frame = ctk.CTkFrame(self, corner_radius=6)
-        self.test_frame.pack(side="bottom", fill="both", expand=False, padx=6, pady=(0, 6))
+        # Fixed 285px height is unchanged by the redesign.
+        self.test_frame = ctk.CTkFrame(
+            self,
+            corner_radius=10,
+            fg_color=PANEL,
+            border_width=1,
+            border_color=BORDER,
+        )
+        self.test_frame.pack(side="bottom", fill="both", expand=False, padx=12, pady=(0, 12))
         self.test_frame.configure(height=285)
         self.test_frame.pack_propagate(False)
 
-        test_toolbar = ctk.CTkFrame(self.test_frame, fg_color="transparent", height=30)
-        test_toolbar.pack(fill="x", padx=6, pady=(5, 2))
+        test_toolbar = ctk.CTkFrame(self.test_frame, fg_color="transparent", height=32)
+        test_toolbar.pack(fill="x", padx=12, pady=(8, 4))
         test_toolbar.pack_propagate(False)
 
         ctk.CTkLabel(
-            test_toolbar, text="GENERATION AND TEST", font=ctk.CTkFont(size=11, weight="bold")
-        ).pack(side="left", padx=(2, 5))
+            test_toolbar,
+            text="GENERATION AND TEST",
+            font=font(11, weight="bold"),
+            text_color=TEXT2,
+        ).pack(side="left", padx=(0, 8))
 
         self.preset_menu = ctk.CTkOptionMenu(
             test_toolbar,
             values=list(self.prompt_presets.keys()),
             command=self.apply_prompt_preset,
-            width=125,
-            height=24,
-            font=ctk.CTkFont(size=10),
+            width=140,
+            height=32,
+            font=font(11),
+            fg_color=INSET,
+            button_color=BTN,
+            button_hover_color=BTN_HOVER,
+            text_color=TEXT,
         )
         self.preset_menu.set(list(self.prompt_presets.keys())[0])
-        self.preset_menu.pack(side="left", padx=2)
+        self.preset_menu.pack(side="left", padx=4)
 
         # Apply example - doesn't work
         self.btn_apply_preset = ctk.CTkButton(
             test_toolbar,
             text="Apply example",
-            width=70,
-            height=24,
+            width=110,
+            height=32,
+            corner_radius=8,
+            fg_color=BTN,
+            hover_color=BTN_HOVER,
+            text_color=TEXT,
             command=lambda: self.apply_prompt_preset(self.preset_menu.get()),
-            font=ctk.CTkFont(size=10),
+            font=font(11),
         )
-        self.btn_apply_preset.pack(side="left", padx=2)
+        self.btn_apply_preset.pack(side="left", padx=4)
 
+        # TEST is the second solid ACCENT action (with START).
         self.btn_test = ctk.CTkButton(
             test_toolbar,
             text="TEST",
-            width=65,
-            height=24,
+            width=80,
+            height=32,
+            corner_radius=8,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+            text_color=ACCENT_INK,
             command=self.confirm_test_model,
             state="disabled",
-            font=ctk.CTkFont(size=10, weight="bold"),
+            font=font(11, weight="bold"),
         )
-        self.btn_test.pack(side="left", padx=2)
+        self.btn_test.pack(side="left", padx=4)
 
         self.test_stats = ctk.CTkLabel(
             test_toolbar,
             text="Time - | Speed - | Tokens -",
-            text_color="gray",
-            font=ctk.CTkFont(size=9),
+            text_color=TEXT2,
+            font=font(11, mono=True),
         )
-        self.test_stats.pack(side="right", padx=3)
+        self.test_stats.pack(side="right", padx=4)
 
-        # Small prompt row; huge response area below.
-        self.prompt_box = ctk.CTkTextbox(self.test_frame, height=52, font=ctk.CTkFont(size=11))
-        self.prompt_box.pack(fill="x", padx=6, pady=(0, 4))
+        # Small prompt row; huge response area below. Both fields are
+        # sunken INSET boxes with a BORDER outline.
+        field_style = {
+            "font": font(12),
+            "fg_color": INSET,
+            "border_width": 1,
+            "border_color": BORDER,
+            "corner_radius": 8,
+            "text_color": TEXT,
+        }
+
+        self.prompt_box = ctk.CTkTextbox(self.test_frame, height=52, **field_style)
+        self.prompt_box.pack(fill="x", padx=12, pady=(4, 8))
         self.prompt_box.insert("1.0", "Write a short text about your capabilities")
 
-        self.response_box = ctk.CTkTextbox(self.test_frame, height=190, font=ctk.CTkFont(size=11))
-        self.response_box.pack(fill="both", expand=True, padx=6, pady=(0, 6))
+        self.response_box = ctk.CTkTextbox(self.test_frame, height=190, **field_style)
+        self.response_box.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
     # ========================================================
     # CONFIRMATION
@@ -639,8 +874,11 @@ class OllamaManagerApp(ctk.CTk):
 
         if not models:
             ctk.CTkLabel(
-                self.models_frame, text="No installed models found.", text_color="gray"
-            ).pack(pady=30)
+                self.models_frame,
+                text="No installed models found.",
+                text_color=TEXT2,
+                font=font(11),
+            ).pack(pady=24)
 
             return
 
@@ -648,8 +886,10 @@ class OllamaManagerApp(ctk.CTk):
             self.create_model_row(model)
 
     def create_model_row(self, model):
-        frame = ctk.CTkFrame(self.models_frame, corner_radius=5)
-        frame.pack(fill="x", pady=1)
+        # Row click behaviour is unchanged in phase 1; only the mono
+        # name/size typography and the 8px radius skin are new.
+        frame = ctk.CTkFrame(self.models_frame, corner_radius=8, fg_color=PANEL)
+        frame.pack(fill="x", pady=4, padx=4)
 
         radio = ctk.CTkRadioButton(
             frame,
@@ -657,16 +897,19 @@ class OllamaManagerApp(ctk.CTk):
             value=model["name"],
             variable=self.model_selection_var,
             command=lambda n=model["name"]: self.select_model(n),
-            font=ctk.CTkFont(size=10),
+            font=font(12, mono=True),
+            text_color=TEXT,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
             height=24,
             width=20,
         )
-        radio.pack(side="left", padx=(7, 4), pady=2)
+        radio.pack(side="left", padx=(12, 8), pady=8)
 
         size_label = ctk.CTkLabel(
-            frame, text=model["size"], text_color="gray", font=ctk.CTkFont(size=9)
+            frame, text=model["size"], text_color=TEXT2, font=font(11, mono=True)
         )
-        size_label.pack(side="right", padx=7)
+        size_label.pack(side="right", padx=12, pady=8)
 
     def select_model(self, model_name):
         self.current_selected_model = model_name
@@ -698,7 +941,9 @@ class OllamaManagerApp(ctk.CTk):
         ):
             return
 
-        self.run_background(lambda: self._model_info_worker(self.current_selected_model), block_ui=False)
+        self.run_background(
+            lambda: self._model_info_worker(self.current_selected_model), block_ui=False
+        )
 
     def _model_info_worker(self, model):
         returncode, stdout, stderr = run_command([OLLAMA_PATH, "show", model], timeout=30)
@@ -798,9 +1043,7 @@ class OllamaManagerApp(ctk.CTk):
             process.wait()
 
             if process.returncode != 0:
-                self.worker_queue.put(
-                    ("error", "\n".join(output) or "Error downloading model.")
-                )
+                self.worker_queue.put(("error", "\n".join(output) or "Error downloading model."))
 
                 return
 
@@ -1020,24 +1263,29 @@ class OllamaManagerApp(ctk.CTk):
         self.after(1200, self.system_monitor_loop)
 
     def update_system_monitor(self, cpu_load, ram_used, ram_total, gpu_load):
+        # Values moved to the big mono *_value labels; headers keep
+        # the metric name (RAM header also carries used/total bytes).
+        # Nothing parses these strings, so the split is display-only.
         cpu_percent = clamp_percent(cpu_load)
         ram_percent = ram_usage_percent(ram_used, ram_total)
 
-        self.cpu_header.configure(text=f"CPU  {cpu_percent:.0f}%")
+        self.cpu_header.configure(text="CPU")
+        self.cpu_value.configure(text=f"{cpu_percent:.0f}%")
         self.cpu_bar.set(cpu_percent / 100)
 
-        self.ram_header.configure(
-            text=f"RAM  {ram_percent:.0f}%  {format_bytes(ram_used)} / {format_bytes(ram_total)}"
-        )
+        self.ram_header.configure(text=f"RAM  {format_bytes(ram_used)} / {format_bytes(ram_total)}")
+        self.ram_value.configure(text=f"{ram_percent:.0f}%")
         self.ram_bar.set(ram_percent / 100)
 
         if gpu_load is not None:
             gpu_load = clamp_percent(gpu_load)
 
-            self.gpu_header.configure(text=f"GPU  {gpu_load:.0f}%")
+            self.gpu_header.configure(text="GPU")
+            self.gpu_value.configure(text=f"{gpu_load:.0f}%")
             self.gpu_bar.set(gpu_load / 100)
         else:
-            self.gpu_header.configure(text="GPU  —")
+            self.gpu_header.configure(text="GPU")
+            self.gpu_value.configure(text="—")
             self.gpu_bar.set(0)
 
     # ========================================================
@@ -1283,14 +1531,19 @@ class OllamaManagerApp(ctk.CTk):
         self.after(2000, self.status_loop)
 
     def update_status(self, api_running, process_running, ps_output=""):
+        # Token colours only, plus a ●/○ glyph in both the dot and
+        # the text, so state never depends on colour alone.
         if api_running:
-            self.status_label.configure(text="OLLAMA SERVER IS WORKING", text_color="#2ecc71")
+            self.status_dot.configure(text="●", text_color=LIVE)
+            self.status_label.configure(text="● OLLAMA SERVER IS WORKING", text_color=LIVE)
 
         elif process_running:
-            self.status_label.configure(text="STARTING...", text_color="#f1c40f")
+            self.status_dot.configure(text="○", text_color=ACCENT)
+            self.status_label.configure(text="○ STARTING...", text_color=ACCENT)
 
         else:
-            self.status_label.configure(text="STOPPED", text_color="#e74c3c")
+            self.status_dot.configure(text="○", text_color=DANGER)
+            self.status_label.configure(text="○ STOPPED", text_color=DANGER)
 
         self.server_info.configure(
             text=(
@@ -1321,15 +1574,21 @@ class OllamaManagerApp(ctk.CTk):
         window.minsize(620, 380)
         window.transient(self)
 
-        textbox = ctk.CTkTextbox(
-            window, font=ctk.CTkFont(family="Consolas" if monospace else "Segoe UI", size=12)
-        )
+        textbox = ctk.CTkTextbox(window, font=font(12, mono=monospace))
         textbox.pack(fill="both", expand=True, padx=8, pady=8)
         textbox.insert("1.0", text)
         textbox.configure(state="disabled")
 
         ctk.CTkButton(
-            window, text="Close", height=28, command=window.destroy, font=ctk.CTkFont(size=10)
+            window,
+            text="Close",
+            height=32,
+            corner_radius=8,
+            fg_color=BTN,
+            hover_color=BTN_HOVER,
+            text_color=TEXT,
+            command=window.destroy,
+            font=font(11),
         ).pack(fill="x", padx=8, pady=(0, 8))
 
     # ========================================================

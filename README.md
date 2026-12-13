@@ -52,6 +52,10 @@ python CITY7Z7-O-S-W.py
 
 The program will open a window with panels: on the left are server controls and operation buttons, on the right are a list of models and a monitor, and at the bottom are a prompt input field and a response area.
 
+### Interface design
+
+Since the 2026-12-13 redesign the interface uses the "machine room" palette: dark graphite surfaces (`BG`, `PANEL`, `INSET`, `BORDER`) with a single amber accent (`ACCENT`) reserved for the live actions `START`/`TEST` and progress bars. The tokens are constants at the top of `CITY7Z7-O-S-W.py`, so the app stays a single file. Text is Segoe UI; model names, sizes, meter digits and generation statistics use Consolas so columns align. The top-right status pill shows a ●/○ glyph together with colour (never colour alone), and destructive actions (`STOP`, `SOS`, `Delete from disk`) are outline-only danger buttons.
+
 ## Notes and Limitations
 
 - The application is designed for Windows and uses Windows-specific flags and utilities (e.g., `creationflags=subprocess.CREATE_NO_WINDOW`, `taskkill`, `typeperf`). Errors may occur on Linux/macOS.
@@ -90,6 +94,9 @@ Build standalone EXE (optional):
 python -m pip install pyinstaller
 python -m PyInstaller packaging/CITY7Z7-O-S-W.spec
 ```
+
+Run the build from the repository root. Expected output:
+`dist/CITY7Z7-O-S-W.exe` (`dist/` and `build/` are git-ignored, so the EXE is a local artifact and is not committed).
 
 ## License
 

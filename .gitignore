@@ -21,6 +21,11 @@ build/
 dist/
 *.egg-info/
 *.spec.bak
+# Stray one-file builds dropped in the repo root (real output goes to dist/)
+/*.exe
+
+# Logs
+*.log
 
 # IDE / OS
 .vscode/
